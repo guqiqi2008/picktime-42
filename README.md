@@ -13,7 +13,7 @@
 | 主域（Cloudflare Pages 项目 `picktime-42`） | https://pt42.picktime.cc.cd/ |
 | 控制台直链 | https://pt42.picktime.cc.cd/picktime-4.2.html |
 | 固件镜像直链 | https://pt42.picktime.cc.cd/firmware/picktime-42-v1.1.0.bin |
-| 备用（GitHub Pages） | https://guqiqi2008.github.io/picktime-42/ |
+| 备用（GitHub Pages，可选） | https://guqiqi2008.github.io/picktime-42/ （**未开启**：当前自动化 token 缺 Pages 写权限；在仓库 Settings → Pages 选 `main` / `/ (root)` 即可开启） |
 | 源码 / 构建脚本 | 本仓库根（`build/`） |
 
 ---
@@ -150,7 +150,7 @@ python -m http.server 8080
 
 ## 五、发布 / 同步（与 2.13 独立）
 
-本仓库独立部署：GitHub 仓库 `guqiqi2008/picktime-42`（main 分支，根 = 站点根）→ Cloudflare Pages 项目 `picktime-42` 自动构建（Production branch `main`，Build output directory 留空）→ 自定义域名 `pt42.picktime.cc.cd`；同时 GitHub Pages 发布到 `https://guqiqi2008.github.io/picktime-42/`。
+本仓库独立部署：GitHub 仓库 `guqiqi2008/picktime-42`（main 分支，根 = 站点根）→ Cloudflare Pages 项目 `picktime-42` 自动构建（Production branch `main`，Build output directory 留空）→ 自定义域名 `pt42.picktime.cc.cd`（DNS：`pt42` CNAME → `picktime-42.pages.dev`，Cloudflare 代理开启）。GitHub Pages 可作备用（在仓库 Settings → Pages 选 `main` / `/ (root)` 开启，即 `https://guqiqi2008.github.io/picktime-42/`；自动化 token 缺 Pages 写权限，未代开）。
 
 在开发工作区（`BLOZI项目-迁移包-2026-12-19/`）修改 `picktime-4.2/` 后，运行：
 
