@@ -1,0 +1,48 @@
+{
+  "name": "picktime-42-v1.1.0.bin",
+  "brand": "picktime",
+  "base": "WZBZ v1.1.0 (ABI 18)",
+  "version": "1.1.0",
+  "abi": 18,
+  "size": 141390,
+  "size_hex": "0x2284E",
+  "sectors": 35,
+  "crc32_whole": "0x8760A573",
+  "crc32_tail": "0x2AC7B45B",
+  "sha256": "161ba8205f4585e481a55a1c98e3194926c298242c69f86a97c5b3a7542f65c1",
+  "build_date": "Dec 24 2026",
+  "broadcast_format": "PICKTIME_%02X%02X%02X",
+  "broadcast_example": "PICKTIME_070208",
+  "patches": [
+    {
+      "what": "broadcast name format string",
+      "at": "0x22834",
+      "from": "WZBZ_%02X%02X%02X",
+      "to": "PICKTIME_%02X%02X%02X"
+    },
+    {
+      "what": "format string pointer",
+      "at": "0xC994",
+      "from": "0x197BC",
+      "to": "0x22834"
+    },
+    {
+      "what": "old format string slot zeroed",
+      "at": "0x197BC",
+      "from": "WZBZ_%02X%02X%02X",
+      "to": "(zeros)"
+    },
+    {
+      "what": "static AD name template x2",
+      "at": "0x590E/0x591E",
+      "from": "WZBZ_000000",
+      "to": "PICKTIME_00"
+    },
+    {
+      "what": "build date string",
+      "at": "0x19800",
+      "from": "Dec 15 2026",
+      "to": "Dec 24 2026"
+    }
+  ]
+}
