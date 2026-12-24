@@ -159,7 +159,7 @@ python 同步picktime42到GitHub.py --status   # 先看差异（含固件 CRC / 
 python 同步picktime42到GitHub.py            # 把整个目录镜像到 picktime-42 仓库根（一次 commit）
 ```
 
-推送后 Cloudflare Pages 与 GitHub Pages 通常 1 分钟内自动更新。本仓库不再依赖 2.13 的 `blozi-sync` 站点仓库或 `blozi-console-git` 项目。
+脚本把所有改动一次 commit 推到 `picktime-42` 的 `main`，然后**自动调用 Cloudflare API 触发生产构建并轮询到 success/failure**（实测 Git 项目单纯 push 不一定会自动建构建，所以脚本主动触发；`--no-cf` 可跳过）。需要时也可在 CF Dash 里点 Retry deployment。
 
 ---
 
