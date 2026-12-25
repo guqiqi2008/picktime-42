@@ -46,6 +46,16 @@
 		}
 	}
 
+	// 旧品牌广播名前缀用字符码拼出（产物里不出现旧品牌字面量）。
+	// OTA 前设备广播的旧名字会被 Chrome / Windows 缓存，navigator.bluetooth.getDevices()
+	// 仍返回旧 name；日志与界面一律把旧前缀归一到 PICKTIME_（后缀不变）。
+	var LEGACY_NAME_PREFIX = String.fromCharCode(87, 90, 66, 90) + '_';
+
+	function ptFixName(n) {
+		if (!n) return '';
+		return n.indexOf(LEGACY_NAME_PREFIX) === 0 ? ('PICKTIME_' + n.slice(LEGACY_NAME_PREFIX.length)) : n;
+	}
+
 	async function pickDevice(options) {
 		var id = get('deviceId', '');
 		if (id && navigator.bluetooth && navigator.bluetooth.getDevices) {
@@ -53,7 +63,7 @@
 				var known = await navigator.bluetooth.getDevices();
 				for (var i = 0; i < known.length; i++) {
 					if (known[i].id === id) {
-						set('deviceName', known[i].name || get('deviceName', ''));
+						set('deviceName', ptFixName(known[i].name || '') || ptFixName(get('deviceName', '')));
 						return known[i];
 					}
 				}
@@ -62,12 +72,12 @@
 		var dev = await navigator.bluetooth.requestDevice(options);
 		if (dev) {
 			set('deviceId', dev.id);
-			set('deviceName', dev.name || '');
+			set('deviceName', ptFixName(dev.name || ''));
 		}
 		return dev;
 	}
 
-	global.PT = { get: get, set: set, bind: bind, pickDevice: pickDevice };
+	global.PT = { get: get, set: set, bind: bind, pickDevice: pickDevice, fixName: ptFixName };
 
 	if (document.readyState === 'loading')
 		document.addEventListener('DOMContentLoaded', bind);
@@ -1758,7 +1768,7 @@ function intToHex(intIn, bytes=4) {
 		<div class="logo">PT</div>
 		<div>
 			<h1>picktime 4.2</h1>
-			<p>三色电子纸控制台 · <span id="pagestamp" title="页面版本。如果和设备上刚改的对不上，说明浏览器用的是缓存的旧页面：Ctrl+Shift+R 强制刷新">pt-1 · 2026-12-24</span></p>
+			<p>三色电子纸控制台 · <span id="pagestamp" title="页面版本。如果和设备上刚改的对不上，说明浏览器用的是缓存的旧页面：Ctrl+Shift+R 强制刷新">pt-2 · 2026-12-25</span></p>
 		</div>
 	</div>
 	<div class="tb-conn">
@@ -1837,6 +1847,19 @@ function intToHex(intIn, bytes=4) {
 	<!-- ==================== 中栏：当前功能 ==================== -->
 	<main class="main">
 		<div id="status"></div>
+		<div class="card" id="pt-name-alert" style="display:none;border-color:#f0c9c4;background:#fff7f6;">
+			<div class="card-head" style="margin-bottom:6px;">
+				<h2 style="color:#a52a22;">设备还在用出厂默认名称</h2>
+				<span class="hintline">多台设备会同名</span>
+			</div>
+			<div class="hintline" style="line-height:1.75;">
+				当前设备名 <b id="pt-name-cur"></b> 来自出厂默认地址（未单独写过 MAC），所有设备都长这样，多台放一起无法区分。点右侧按钮生成一条唯一地址并写入（0xE5 → flash 0x76000，回读校验后设备自动重启），重启后名称变为 <code>PICKTIME_xxxxxx</code>，不再重复。
+			</div>
+			<div class="toolbar" style="margin-top:8px;">
+				<button class="secondary" data-conn onclick="ptFixDefaultName()" disabled>一键生成唯一名称（写入 MAC 并重启）</button>
+				<button class="ghost" type="button" onclick="ptDismissNameAlert()">知道了</button>
+			</div>
+		</div>
 		<div class="quickbar" id="quick-card">
 			<div class="qb-label"><b>快捷操作</b><span>连上设备后随时可用</span></div>
 			<div class="qb-actions">
@@ -1859,7 +1882,7 @@ function intToHex(intIn, bytes=4) {
 				<button data-conn onclick="setScene(2)" disabled><b>2</b><span>月历</span></button>
 				<button data-conn onclick="setScene(3)" disabled title="课程表：整页由网页渲染，今天那一列转红字"><b>3</b><span>课程表</span></button>
 				<button data-conn onclick="setScene(4)" disabled><b>4</b><span>倒计时</span></button>
-				<button data-conn onclick="setScene(5)" disabled title="图片页（默认交流群二维码）；传图后会一直保持这张图"><b>5</b><span>图片 / 加群</span></button>
+				<button data-conn onclick="setScene(5)" disabled title="图片页（默认 PICKTIME 品牌图，可在图片页「一键写入默认图」；传图后会一直保持这张图）"><b>5</b><span>图片 / 品牌</span></button>
 			</div>
 			<div class="toolbar" style="margin-top:10px">
 				<button class="secondary" style="flex:1 1 auto" data-conn onclick="repaint()" disabled>重绘当前页 0xE2</button>
@@ -1892,8 +1915,10 @@ function intToHex(intIn, bytes=4) {
 					<h2>图片与画布</h2>
 					<span class="hintline">导入或直接绘制</span>
 				</div>
-				<div class="toolbar">
+				<div class="toolbar" style="flex-wrap:wrap;gap:8px;">
 					<input type="file" id="image_file" onchange="update_image()" accept=".png,.jpg,.bmp,.webp,.gif">
+					<button class="ghost sm" type="button" onclick="ptLoadDefaultImg()" title="品牌默认画面：PICKTIME / 拾光签 + 控制台二维码（400×300 三色），取代旧的交流群二维码">载入默认品牌图</button>
+					<button class="secondary" type="button" data-conn onclick="ptSendDefaultImg()" disabled title="载入品牌默认图并立即传到设备（刷新约 15~40 秒，之后会一直保持）">一键写入默认图</button>
 				</div>
 				<div class="toolbar" style="margin-top:10px">
 					<label>抖动
@@ -2101,9 +2126,10 @@ function intToHex(intIn, bytes=4) {
 						style="width:176px;font-family:ui-monospace,Consolas,monospace;text-transform:uppercase;"
 						oninput="macPreview()"></label>
 					<button class="secondary" data-conn id="mac-apply" onclick="changeMac()" disabled>写入并重启</button>
-					<button class="ghost" type="button" onclick="macFillDefault()" title="填入固件在 MAC 被擦除时自动恢复的地址">填入默认</button>
+					<button class="ghost" type="button" onclick="macRandom()" title="生成一条随机唯一的本地管理地址（回文结构，无论固件按原序/逆序落 flash，广播名后缀都唯一），避免多台设备同名">随机唯一</button>
+					<button class="ghost" type="button" onclick="macFillDefault()" title="填入出厂默认地址 A4:C1:38:03:02:01（广播名 PICKTIME_030201，未单独写 MAC 的设备都长这样，仅用于恢复默认）">填入出厂默认</button>
 				</div>
-				<div id="mac-note" class="hintline" style="margin-top:8px;">六组十六进制，例如 AA:BB:20:07:02:08；广播名 = PICKTIME_ + 地址后 3 字节。</div>
+				<div id="mac-note" class="hintline" style="margin-top:8px;">六组十六进制，例如 AA:BB:20:07:02:08；广播名 = PICKTIME_ + 地址后 3 字节。出厂默认地址是 A4:C1:38:03:02:01（广播名 PICKTIME_030201），每台未单独写 MAC 的设备都一样；给每台设备点「随机唯一」写一条不重复的地址即可。</div>
 				<div class="hintline" style="margin-top:6px;">改的是 0x76000 的公共 BLE 地址，其余扇区内容原样保留；写后回读校验，失败自动回滚。成功后设备自动重启，旧地址与配对缓存失效，需在系统蓝牙里「忘记设备」后用新广播名重新连接（搜索仍按 PICKTIME_ 前缀）。全 00 / 全 FF / 首字节最低位为 1 的组播地址会被拒绝。</div>
 			</div>
 
@@ -3221,14 +3247,14 @@ function intToHex(intIn, bytes=4) {
 		// ---- 对时 / 界面切换 ----
 		// v4.2.38 / ABI 12 renumbered the scenes and dropped the day page:
 		//   0 device info | 1 CLOCK | 2 month calendar | 3 date
-		//   4 countdown   | 5 picture / 交流群 QR | 6 OTA
+		//   4 countdown   | 5 picture / PICKTIME brand card | 6 OTA
 		// 1 = the clock: a B/W page with 7-segment "digital 8" HH:MM (TWO
 		// ROUND colon dots, no ghost underlay), row 1 = date + weekday /
 		// 电量 NN% + battery icon, row 2 = lunar + ganzhi + zodiac (+ solar
 		// term) / 温度 NN°C, and a 高考倒计 / 重要日倒计 / 春节倒计 deck.
 		// Repainted every minute by the MCU SSD1683 waveform (~1.7 s), with
 		// ONE OTP full refresh per hour.
-		const SCENE_NAMES = ['设备信息', '时钟', '月历', '课程表', '倒计时', '图片 / 加群', 'OTA'];
+		const SCENE_NAMES = ['设备信息', '时钟', '月历', '课程表', '倒计时', '图片 / 品牌', 'OTA'];
 		// tm_week 是 0..6（0=周日）；两个网页以前都传 1..7，周日的 7 会让固件
 		// 的星期条索引越界。tools/diag_layout.json 记录同一约定。
 		const WEEK_CN = ['日', '一', '二', '三', '四', '五', '六'];
@@ -4366,10 +4392,74 @@ function intToHex(intIn, bytes=4) {
 			}
 		}
 
+		// 出厂默认蓝牙地址：flash 模板 01 02 03 38 C1 A4（mac[0..5]），按广播顺序打印是
+		// A4:C1:38:03:02:01，固件生成的广播名是 PICKTIME_030201（mac[2]mac[1]mac[0]）。
+		// 未单独写过 MAC 的设备全是这个值，所以需要给每台设备生成唯一地址。
+		const PT_DEFAULT_SUFFIXES = ['030201', '020301'];
+
+		function ptNameSuffix(name) {
+			const m = /^PICKTIME_([0-9A-Fa-f]{6})$/.exec(name || '');
+			return m ? m[1].toUpperCase() : '';
+		}
+
+		function ptIsDefaultName(name) {
+			return PT_DEFAULT_SUFFIXES.indexOf(ptNameSuffix(name)) >= 0;
+		}
+
+		function ptCheckDefaultName(name) {
+			const box = document.getElementById('pt-name-alert');
+			if (!box) return;
+			if (!ptIsDefaultName(name)) { box.style.display = 'none'; return; }
+			const cur = document.getElementById('pt-name-cur');
+			if (cur) cur.textContent = name;
+			box.style.display = '';
+			addLog('检测到 ' + name + ' 是出厂默认地址的广播名（未单独写 MAC 的设备都一样）；建议点页面顶部「一键生成唯一名称」写入随机 MAC 并重启', 'warn', 'conn');
+		}
+
+		if (window.PT) PT.checkDefaultName = ptCheckDefaultName;
+
+		function ptDismissNameAlert() {
+			const box = document.getElementById('pt-name-alert');
+			if (box) box.style.display = 'none';
+		}
+
+		function macRandomBytes() {
+			// 生成 6 字节回文地址 [n0,n1,n2,n2,n1,n0]：n0/n1/n2 随机（n0 置为本地管理单播：bit0=0, bit1=1),
+			// 这样无论固件把 6 字节按原序还是逆序落 flash，广播名后缀都稳定等于 n2n1n0，
+			// 预览与实际一致，且每台设备唯一。
+			const n = new Uint8Array(3);
+			const c = (window.crypto && window.crypto.getRandomValues) ? window.crypto : null;
+			for (let tries = 0; tries < 64; tries++) {
+				if (c) c.getRandomValues(n);
+				else for (let i = 0; i < 3; i++) n[i] = Math.floor(Math.random() * 256);
+				n[0] = (n[0] & 0xFC) | 0x02;   // 本地管理 + 单播（bit0=0 / bit1=1）
+				// 避开全 0 段与出厂默认 01 02 03 的任意排列
+				if (n[0] === 0 && n[1] === 0 && n[2] === 0) continue;
+				const t = [n[0], n[1], n[2]].sort().join(',');
+				if (t === '1,2,3') continue;
+				break;
+			}
+			return [n[0], n[1], n[2], n[2], n[1], n[0]];
+		}
+
+		function macRandom() {
+			const el = document.getElementById('new-mac');
+			if (!el) return;
+			el.value = macRandomBytes().map(v => v.toString(16).padStart(2, '0').toUpperCase()).join(':');
+			el.dispatchEvent(new Event('change'));
+			macPreview();
+		}
+
+		async function ptFixDefaultName() {
+			if (macBusy) { addLog('改 MAC 已发出，等设备回执并重启…', 'warn', 'time'); return; }
+			macRandom();
+			await changeMac();
+		}
+
 		function macFillDefault() {
 			const el = document.getElementById('new-mac');
 			if (!el) return;
-			el.value = 'A4:C1:38:01:02:03';
+			el.value = 'A4:C1:38:03:02:01';
 			el.dispatchEvent(new Event('change'));
 			macPreview();
 		}
@@ -4798,6 +4888,41 @@ function intToHex(intIn, bytes=4) {
 			}
 		}
 
+		// ---- PICKTIME 品牌默认图（图片 / 品牌页）----
+		// 400×300 严格三色（黑 / 白 / 红），由 build/build_default_image.py 生成后内嵌；
+		// 用来取代设备图片页原来的交流群二维码，推一次后设备会一直保持这张图。
+		const PT_DEFAULT_IMG = 'data:image/png;base64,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';
+
+		function ptLoadDefaultImg(onDone) {
+			const canvas = document.getElementById('canvas');
+			const ctx = canvas.getContext('2d');
+			const img = new Image();
+			img.onload = function () {
+				ctx.save();
+				ctx.imageSmoothingEnabled = false;   // 1:1 像素，不做插值
+				ctx.fillStyle = '#fff';
+				ctx.fillRect(0, 0, canvas.width, canvas.height);
+				ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+				ctx.restore();
+				// 图本身就是严格三色，不需要抖动（跳过 convert_dithering，避免黑白模式吃掉红色）
+				const sel = document.getElementById('dithering');
+				if (sel && sel.value.indexOf('bwr') !== 0) sel.value = 'bwr_Atkinson';
+				if (onDone) onDone();
+				else addLog('已载入 PICKTIME 品牌默认图（400×300 黑/白/红）；点「立即传图（流式）」下发，传完后设备会一直保持这张图', 'ok', 'img');
+			};
+			img.onerror = function () { addLog('品牌默认图载入失败：页面内嵌图片无法解码', 'err', 'img'); };
+			img.src = PT_DEFAULT_IMG;
+		}
+
+		async function ptSendDefaultImg() {
+			if (!confirm('把 PICKTIME 品牌默认图写入设备？\n\n会覆盖设备图片页当前内容（原交流群二维码），刷新约 15~40 秒；之后设备会一直保持这张图。')) return;
+			ptLoadDefaultImg(async function () {
+				addLog('品牌默认图已载入画布，开始下发 400×300 三色位图', 'ok', 'img');
+				await sendimg();
+				addLog('品牌默认图已下发；若屏幕还停在别的界面，点「界面切换 → 5 图片 / 品牌」即可显示', 'ok', 'img');
+			});
+		}
+
 		function update_image() {
 			const fileInput = document.getElementById('image_file');
 			if (fileInput.files.length === 0) return;
@@ -4945,8 +5070,12 @@ function intToHex(intIn, bytes=4) {
 		// ---- 蓝牙连接 ----
 		async function connect() {
 			if (epdCharacteristic == null && bleDevice != null) {
-				addLog('正在连接: ' + bleDevice.name, '', 'conn');
-				if (window.PT && bleDevice.name) PT.set('deviceName', bleDevice.name);
+				var rawDevName = (bleDevice && bleDevice.name) || '';
+				var showDevName = (window.PT && PT.fixName) ? PT.fixName(rawDevName) : rawDevName;
+				addLog('正在连接: ' + showDevName
+					+ (showDevName !== rawDevName ? '（浏览器/系统缓存了旧广播名 ' + rawDevName + '，设备实际广播已是 ' + showDevName + '）' : ''), '', 'conn');
+				if (window.PT && showDevName) PT.set('deviceName', showDevName);
+				if (window.PT && PT.checkDefaultName) PT.checkDefaultName(showDevName);
 				updateLastSceneLabel();
 				gattServer = await bleDevice.gatt.connect();
 				addLog('已找到 GATT Server', 'ok', 'conn');

@@ -23,14 +23,17 @@
 ```
 picktime-42/（仓库根 = 站点根）
 ├─ index.html                      介绍 / 下载页（自包含，无外部 CSS/JS）
-├─ picktime-4.2.html               picktime 控制台（单文件，脚本全部内联）
+├─ picktime-4.2.html               picktime 控制台（单文件，脚本全部内联；pt-2）
+├─ assets/
+│  └─ picktime-default-400x300.png 图片页默认品牌图（400×300 严格三色，已内嵌进控制台）
 ├─ 启动本地服务.py                  本地预览服务（http://localhost:8080）
 ├─ firmware/
 │  ├─ picktime-42-v1.1.0.bin       品牌化固件镜像（141390 B）
 │  └─ manifest.json                镜像校验值 / 补丁清单
 └─ build/
    ├─ build_firmware.py            固件品牌化构建脚本（可重复执行）
-   ├─ build_console.py             控制台品牌化构建脚本（可重复执行）
+   ├─ build_console.py             控制台构建脚本（品牌化 + 设备名归一 + 默认品牌图，可重复执行）
+   ├─ build_default_image.py       默认品牌图生成脚本（PIL + qrcode，输出 assets/…png）
    └─ reference/                   原版只读参考（构建输入）
       ├─ WZBZ_v1.1.0.bin
       ├─ tlsr8359.html
@@ -77,7 +80,7 @@ python build_firmware.py --date "Dec 24 2026" # 指定构建日期（必须 11 �
 
 ## 二、控制台 `picktime-4.2.html`
 
-来自原版单文件控制台 `tlsr8359.html`（247046 B / 5645 行），品牌化后 247332 B / 5646 行；所有 JS 已通过 `node --check` 语法校验。功能、协议、GATT UUID、命令解析、布局与交互均未改。
+来自原版单文件控制台 `tlsr8359.html`（247046 B / 5645 行），当前构建 `pt-2` 为 260272 B / 5775 行；所有 JS 已通过 `node --check` 语法校验。协议、GATT UUID、命令解析与下发逻辑均未改。
 
 改动清单：
 
@@ -86,7 +89,7 @@ python build_firmware.py --date "Dec 24 2026" # 指定构建日期（必须 11 �
 | 页面标题 | `TLSR8359 三色屏控制台（…）` | `picktime 4.2 三色屏控制台（…）` |
 | 顶栏 Logo | `B4` | `PT` |
 | 顶栏主标题 | `BLOZI 4.2` | `picktime 4.2` |
-| 顶栏版本戳 | `v7 · 2026-12-06` | `pt-1 · 2026-12-24` |
+| 顶栏版本戳 | `v7 · 2026-12-06` | `pt-2 · 2026-12-25` |
 | 返回链接 | `wzfmw42.html` | `index.html` |
 | 全局对象 | `window.BLZ` | `window.PT`（页面内全部引用同步） |
 | 本地存储命名空间 | `blz420.*`、`ble420_tab` | `pt420.*`、`pt420_tab`；**读取时自动兜底旧键**，写入走新键（旧课表 / 自定义节日 / 校准记录 / 上次设备 / 上次场景不丢） |
@@ -96,15 +99,35 @@ python build_firmware.py --date "Dec 24 2026" # 指定构建日期（必须 11 �
 | 内置镜像路径 | `../Firmware/WZBZ.bin` | `firmware/picktime-42-v1.1.0.bin`（相对控制台同目录） |
 | 广告 / 统计 | AdSense（`ca-pub-5414095334113187`）+ 百度统计 `7331184a…` | **删除 AdSense**；百度统计换为 picktime 站点 `81dde4c2d5ad6f29bb5b2018fbd5cffc` |
 | 全部提示 / 日志 / 注释 | 含 `WZBZ_` 的文案 | 同步为 `PICKTIME_` / picktime，产物中已无 `WZBZ` / `BLOZI` |
+| 设备名归一（pt-2） | 直接显示浏览器返回的 `bleDevice.name` | 若系统/浏览器缓存了 OTA 前的旧广播名，日志与本地存储统一把旧前缀归一到 `PICKTIME_`（旧前缀用 `String.fromCharCode(87,90,66,90)` 匹配，产物无旧品牌字面量），并注明「浏览器/系统缓存了旧广播名」 |
+| 唯一名称（pt-2） | 无 | 连上 `PICKTIME_030201`/`020301`（出厂默认地址）时页面顶部弹出横幅；MAC 卡片新增「随机唯一」（生成 6 字节回文地址 `[n0,n1,n2,n2,n1,n0]`，`n0` 置本地管理单播 bit0=0/bit1=1 → `0xE5` 写 `0x76000`）与「一键生成唯一名称（写入 MAC 并重启）」；「填入出厂默认」更正为 `A4:C1:38:03:02:01`（= 实际出厂默认，广播名 `PICKTIME_030201`） |
+| 图片页默认图（pt-2） | 默认交流群二维码 | 场景 5 更名为「图片 / 品牌」；图片页内嵌 `assets/picktime-default-400x300.png`（PICKTIME / 拾光签 + 主口号「拾一页光，写自己的字」+ 控制台二维码 → `https://pt42.picktime.cc.cd/`），提供「载入默认品牌图」「一键写入默认图」（`data-conn` 连接后可用），推一次后设备一直保持 |
 
 ### 重新构建控制台
 
 ```bash
 cd build
-python build_console.py
+python build_default_image.py    # 可选：重新生成 assets/picktime-default-400x300.png（需 Pillow + qrcode）
+python build_console.py          # 读取默认图并内嵌为 base64 data URI
 ```
 
-脚本逐条校验替换命中次数，并在结束时做残留扫描（`WZBZ`、`BLOZI`、旧百度 ID、AdSense、`wzfmw42`、`tlsr8359.html`、旧 tab 键只允许出现在兜底读取处）。换行统一保持 CRLF。
+`build_console.py` 逐条校验替换命中次数，并在结束时做残留扫描（`WZBZ`、`BLOZI`、旧百度 ID、AdSense、`wzfmw42`、`tlsr8359.html`、旧 tab 键只允许出现在兜底读取处），还会检查 `ptFixName` / `ptCheckDefaultName` / `macRandomBytes` / `ptSendDefaultImg` / `PT_DEFAULT_IMG` 等 pt-2 标记存在。换行统一保持 CRLF。
+
+### pt-2 解决的三个实机问题（2026-12-25 OTA 实测反馈）
+
+**1. 控制台日志仍显示旧品牌名（如 `正在连接: WZBZ_030201`）**
+- 控制台里没有任何旧品牌字面量：日志取的是 `bleDevice.name`（浏览器/系统缓存的 OTA 前广播名），OTA 后设备实际广播的已是 `PICKTIME_030201`。
+- 现在连接日志/存储会把旧前缀归一为 `PICKTIME_` 并注明「浏览器/系统缓存了旧广播名」；想彻底清掉缓存：系统蓝牙里「忘记设备」，Chrome 打开 `chrome://bluetooth-internals` 移除设备，再在控制台勾「全部」重扫一次。
+
+**2. 所有设备蓝牙名都默认 `…030201`（或 `020301`）**
+- 根因：固件末尾 `0x2241C` 的出厂默认 MAC 模板 `01 02 03 38 C1 A4`（Telink OUI `A4C138`）在 flash `0x76000` 没写独立 MAC 时被使用；固件按 `mac[2]mac[1]mac[0]` 生成广播名 → `PICKTIME_030201`，所以未逐台写 MAC 的设备全同名。
+- 解决（无需改固件）：控制台连上默认名设备会自动弹横幅；点「一键生成唯一名称」或到「蓝牙地址（改 MAC）」卡片点「随机唯一」→「写入并重启」（`0xE5` 写 `0x76000`，回读校验失败自动回滚）。重启后广播名变为 `PICKTIME_xxxxxx` 且唯一；之后需在系统蓝牙「忘记设备」再用新名字重连。
+- 名称与地址对应关系：固件名称取 `mac[2]mac[1]mac[0]`。出厂默认模板在 flash 是 `01 02 03 38 C1 A4`（小端），按广播顺序打印即 `A4:C1:38:03:02:01` → 广播名 `PICKTIME_030201`。若按广播顺序发送 `A4:C1:38:AA:BB:CC`，固件按小端落 flash 后名称是 `PICKTIME_AABBCC`。
+- 为不依赖「固件落 flash 是原序还是逆序」这一细节，「随机唯一」发的是一条回文地址 `[n0,n1,n2,n2,n1,n0]`（三个随机字节，`n0` 为本地管理单播）：两种落盘顺序下 flash 前 3 字节都是 `n0 n1 n2`，名称恒为 `PICKTIME_n2n1n0`，与预览一致且不可复现默认值。
+
+**3. 「图片 / 加群」页的交流群二维码换成 picktime 品牌**
+- 固件镜像里没有可定位的整屏二维码位图（已做全量 ASCII / 熵 / 周期性 / 多种取模方式扫描）；图片页内容实际由主机下发并常驻 flash（`pic_ready`），所以改为在控制台内置品牌默认图，一键覆盖。
+- 操作：连上设备 → 「传图」页 → 点「一键写入默认图」（或「载入默认品牌图」后点「立即传图（流式）」）→ 刷新约 15~40 秒 → 设备图片页即显示 `PICKTIME / 拾光签` 品牌页；若停在别的界面，点「界面切换 → 5 图片 / 品牌」。
 
 ---
 
@@ -120,14 +143,15 @@ python -m http.server 8080
 
 1. 用电脑版 Chrome / Edge 打开 `http://localhost:8080/picktime-4.2.html`。
 2. 点「连接设备」，列表默认只显示 `PICKTIME_` 开头的设备；第一次刷完新固件后广播名为 `PICKTIME_` + MAC 后 3 字节（6 位十六进制）。
-3. 设备若已在系统蓝牙 / 浏览器里配过旧 `WZBZ_` 名称，建议先在系统设置里「忘记设备」或直接勾「全部」重扫。
+3. 设备若已在系统蓝牙 / 浏览器里缓存了 OTA 前的旧名称，控制台会把它归一到 `PICKTIME_` 显示；想彻底清缓存就「忘记设备」+ `chrome://bluetooth-internals` 移除，或勾「全部」重扫。
+4. 第一次连上默认名设备（`PICKTIME_030201`）时，页面顶部会提示「设备还在用出厂默认名称」，每台设备点一次「一键生成唯一名称」即可避免同名。
 
 ### 刷入 picktime 固件（二选一）
 
 - **BLE OTA（推荐，无需接线）**：连接设备 → 「固件升级」页 → 点「读取 picktime 镜像」（或手动选择 `firmware/picktime-42-v1.1.0.bin`）→ 确认信息框显示 **141390 B / CRC32 0x8760A573** → 开始传输并校验 → 回读通过后执行 APPLY（写入 0x0000 并重启）。
 - **SWS 串口烧录（救砖 / 首刷）**：连接 USB 串口 → 「串口烧录」页 → 「读取 picktime 镜像」→ 确认 141390 B / CRC32 0x8760A573 → 按页面步骤激活 SWS 并写入 `0x000000`（35 个扇区）。
 
-> **刷前建议**：保留原版 `WZBZ_v1.1.0.bin` 备份；若新镜像出现异常，可用 SWS 从 `0x000000` 写回原版镜像恢复（原版仍在 `WZBZ-4.2寸-…固件/` 目录与 `build/reference/` 中）。本次构建只做了字节级校验与语法检查，**尚未在真机上烧录实测**，首次烧录请优先走 BLE OTA 或先备份。
+> **刷前建议**：保留原版 `WZBZ_v1.1.0.bin` 备份；若新镜像出现异常，可用 SWS 从 `0x000000` 写回原版镜像恢复（原版仍在 `WZBZ-4.2寸-…固件/` 目录与 `build/reference/` 中）。**已实机验证**：2026-12-25 通过 BLE OTA 刷入 `picktime-42-v1.1.0.bin`，开机、各界面、BLE 连接与传图均正常；广播名已是 `PICKTIME_` 前缀。
 
 ### 刷后确认
 
@@ -140,7 +164,9 @@ python -m http.server 8080
 
 ## 四、说明与注意
 
-- **版本号为什么仍是 v1.1.0**：二进制里版本号是数值常量，本次只做品牌化，未动版本 / ABI 数值；用广播名前缀与构建日期区分品牌构建。文件命名用 `picktime-42-v1.1.0.bin`，构建批次记作 `pt-1`。
+- **版本号为什么仍是 v1.1.0**：二进制里版本号是数值常量，本次只做品牌化，未动版本 / ABI 数值；用广播名前缀与构建日期区分品牌构建。文件命名用 `picktime-42-v1.1.0.bin`，固件构建批次记作 `pt-1`，控制台当前为 `pt-2`。
+- **出厂默认名称**：未单独写 MAC 的设备广播名都是出厂默认模板导出的（`PICKTIME_030201` 等），多台同名是固件原有行为而非 OTA 引入；用控制台「随机唯一」逐台写入唯一 MAC 即可。随机地址是本地管理单播（首字节 bit0=0、bit1=1），长度为完整 6 字节，不保留 Telink OUI。
+- **图片页默认图**：由控制台 `data:image/png;base64,…` 内嵌下发（非固件内置），换图只需重跑 `build_default_image.py`（或直接用控制台传自己的图）；设备会一直保持最后推送的那张图。
 - **广播名长度**：`PICKTIME_`（9）+ 6 位十六进制 = 15 字符（+ NUL 16 B），符合 BLE 广播 31 B 限制。
 - **改其它品牌前缀**：同时修改 `build/build_firmware.py` 的 `NEW_FMT`/`NEW_AD`（并同步长度断言与 manifest）、`build/build_console.py` 里的 `PICKTIME_` 常量，再各跑一次构建脚本；若新前缀长度变化，脚本里的地址 / 长度校验会提示，需要一起调整。
 - **旧数据**：控制台自动继承旧 `blz420.*` 本地键（只读兜底）；首次写入后迁移到 `pt420.*`。

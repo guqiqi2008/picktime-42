@@ -211,7 +211,7 @@
         <tr>
           <td class="no">5</td>
           <td class="name">图片</td>
-          <td>手机推送的 1bpp 位图整屏显示，可设 hold 秒数后回默认页；没推过图时显示入群码。</td>
+          <td>手机推送的 1bpp 位图整屏显示，可设 hold 秒数后回默认页；推过的图会常驻设备。默认画面改成了 PICKTIME / 拾光签品牌页（控制台图片页「一键写入默认图」，取代旧的交流群二维码）。</td>
         </tr>
         <tr>
           <td class="no">6</td>
@@ -242,7 +242,7 @@
       <div class="card">
         <div class="ic">🖼️</div>
         <h3>手机推图</h3>
-        <p>Web 蓝牙推送任意 1bpp 位图，支持 RAW / RLE 两种编码，边收边解；CRC 不符不会把半张图刷上屏。</p>
+        <p>Web 蓝牙推送任意 1bpp 位图，支持 RAW / RLE 两种编码，边收边解；CRC 不符不会把半张图刷上屏。图片页内置 PICKTIME 品牌默认图，一键写入并常驻。</p>
       </div>
     </div>
     <div class="features">
@@ -268,12 +268,18 @@
       </div>
     </div>
 
-    <div class="section-title">本次品牌化构建（picktime pt-1）</div>
+    <div style="text-align:center;margin:16px 0 4px;">
+      <img src="assets/picktime-default-400x300.png" alt="PICKTIME 图片页默认品牌图：拾一页光，写自己的字" style="width:min(400px,100%);image-rendering:pixelated;border:1px solid #e3e3e3;border-radius:10px;">
+      <div class="note" style="margin-top:8px;">图片页新的默认画面（400×300 黑 / 白 / 红）：PICKTIME · 拾光签 + 主口号「拾一页光，写自己的字」+ 控制台二维码 → pt42.picktime.cc.cd</div>
+    </div>
+
+    <div class="section-title">本次品牌化构建（固件 pt-1 · 控制台 pt-2）</div>
     <div class="callout">
       本镜像基于原版 <b>WZBZ v1.1.0（ABI 18）</b> 做二进制层品牌化：仅替换广播名格式串、静态广播名模板与构建日期，并同步迁移字符串、指针与镜像长度 / CRC 字段；<b>协议、命令集、ABI、UI 与全部功能均未改动</b>。<br>
       · 广播名：<code>WZBZ_xxxxxx</code> → <code>PICKTIME_xxxxxx</code>（后 6 位为蓝牙地址后 3 字节，如 <code>PICKTIME_070208</code>）<br>
-      · 控制台：标题 / Logo / 文案统一为 picktime，扫描过滤改按 <code>PICKTIME_</code> 前缀；移除 AdSense，百度统计换为 picktime 站点<br>
-      · 镜像：<code>picktime-42-v1.1.0.bin</code>，141390 B（+22 B，用于存放加长后的广播名格式串），仍占 35 个 4 KB 扇区
+      · 控制台 pt-2：标题 / Logo / 文案统一为 picktime，扫描过滤改按 <code>PICKTIME_</code> 前缀；移除 AdSense，百度统计换为 picktime 站点；设备名缓存归一、出厂默认名一键生成唯一 MAC、图片页内置 PICKTIME 品牌默认图<br>
+      · 镜像：<code>picktime-42-v1.1.0.bin</code>，141390 B（+22 B，用于存放加长后的广播名格式串），仍占 35 个 4 KB 扇区<br>
+      · <b>已实机验证</b>：2026-12-25 BLE OTA 刷入后开机、界面、连接与传图正常
     </div>
 
     <div class="section-title">技术规格</div>
@@ -350,11 +356,11 @@
           </div>
         </div>
         <p class="dl-desc">
-          浏览器直接连设备：对时、走时校准、温度标定、传图、课程表、自定节日、BLE OTA 与 SWS 烧录都在一个页面。
+          浏览器直接连设备：对时、走时校准、温度标定、传图、课程表、自定节日、BLE OTA 与 SWS 烧录都在一个页面；图片页内置 PICKTIME 品牌默认图，出厂默认名可一键生成唯一名称。
           页面侧栏的「返回下载介绍页」可回到这里。
         </p>
         <div class="dl-meta">
-          <span class="dl-tag">pt-1</span>
+          <span class="dl-tag">pt-2</span>
           <span class="dl-tag">Web Bluetooth</span>
           <span class="dl-tag">无需安装</span>
         </div>
@@ -372,6 +378,11 @@
         <tr><th>版本</th><th>日期</th><th>变更</th></tr>
       </thead>
       <tbody>
+        <tr>
+          <td class="name">控制台 pt-2</td>
+          <td class="k">2026-12-25</td>
+          <td>修复 OTA 实机反馈的三处问题：① 设备名缓存归一（系统/浏览器仍报旧广播名时，日志与界面按 <code>PICKTIME_</code> 显示并注明来源）；② 出厂默认名（<code>PICKTIME_030201</code>）检测横幅 + 一键生成唯一 MAC（0xE5 写 0x76000 并重启），MAC 卡片新增「随机唯一」、更正「填入出厂默认」为 <code>A4:C1:38:03:02:01</code>；③ 图片页内置 PICKTIME 品牌默认图（400×300 三色，含拾光签主口号与控制台二维码），支持「载入默认品牌图」「一键写入默认图」，场景 5 更名为「图片 / 品牌」。固件镜像未改（仍 pt-1）。</td>
+        </tr>
         <tr>
           <td class="name">pt-1 / v1.1.0</td>
           <td class="k">2026-12-24</td>
