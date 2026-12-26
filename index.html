@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>picktime 4.2 三色墨水屏固件 · 软件介绍</title>
   <meta name="keywords" content="picktime 4.2,picktime 固件,电子价签固件,4.2 墨水屏,三色墨水屏,墨水屏万年历,墨水屏课程表,TLSR8359,SSD1683" />
-  <meta name="description" content="picktime 4.2 电子墨水屏固件下载（TLSR8359 + SSD1683，400×300 黑白红）：时钟 / 万年历 / 课程表 / 倒计时 / 图片，农历节气、10 个自定节日、蓝牙对时、BLE OTA 与 SWS 烧录，配套 Web 蓝牙控制台无需装 App。" />
+  <meta name="description" content="picktime 4.2 电子墨水屏固件下载（TLSR8359 + SSD1683，400×300 黑白红）：时钟 / 万年历 / 课程表 / 倒计时 / 图片，农历节气、10 个自定节日、蓝牙对时、BLE OTA 与 SWS 烧录；配套 Web 蓝牙控制台内置文字模式（6 版式 / 7 字体 / 保存 PNG），无需装 App。" />
   <script>var _hmt = _hmt || []; (function() { var hm = document.createElement("script"); hm.src = "https://hm.baidu.com/hm.js?81dde4c2d5ad6f29bb5b2018fbd5cffc"; var s = document.getElementsByTagName("script")[0]; s.parentNode.insertBefore(hm, s); })(); </script>
 <style>
   * { box-sizing: border-box; }
@@ -174,7 +174,7 @@
       农历、干支四柱、二十四节气与节日全部本地计算，不联网；高考与春节之外还能放
       <b>10 个自定节日</b>（生日 / 纪念日，名字最多 5 个字）。蓝牙对时、手机推图、课程表在网页排好直接下发，
       走时按醒着 / 睡眠两段分别校准，固件走 BLE OTA 升级，连不上时还能用串口 SWS 整片烧录。
-      配套 <a href="picktime-4.2.html">picktime Web Bluetooth 控制台</a>，手机或电脑开浏览器就能连，不需要装 App。
+      配套 <a href="picktime-4.2.html">picktime Web Bluetooth 控制台</a>，手机或电脑开浏览器就能连，不需要装 App；控制台还内置<b>文字模式</b>（6 种版式 · 7 款字体 · 本地导入 · 保存 PNG），输入文字即可生成 400×300 三色位图直接下发到图片页。
     </div>
 
     <div class="section-title">功能页一览</div>
@@ -273,11 +273,12 @@
       <div class="note" style="margin-top:8px;">图片页新的默认画面（400×300 黑 / 白 / 红）：PICKTIME · 拾光签 + 主口号「拾一页光，写自己的字」+ 控制台二维码 → pt42.picktime.cc.cd</div>
     </div>
 
-    <div class="section-title">本次品牌化构建（固件 pt-1 · 控制台 pt-2）</div>
+    <div class="section-title">本次构建（固件 pt-1 · 控制台 pt-3）</div>
     <div class="callout">
       本镜像基于原版 <b>WZBZ v1.1.0（ABI 18）</b> 做二进制层品牌化：仅替换广播名格式串、静态广播名模板与构建日期，并同步迁移字符串、指针与镜像长度 / CRC 字段；<b>协议、命令集、ABI、UI 与全部功能均未改动</b>。<br>
       · 广播名：<code>WZBZ_xxxxxx</code> → <code>PICKTIME_xxxxxx</code>（后 6 位为蓝牙地址后 3 字节，如 <code>PICKTIME_070208</code>）<br>
       · 控制台 pt-2：标题 / Logo / 文案统一为 picktime，扫描过滤改按 <code>PICKTIME_</code> 前缀；移除 AdSense，百度统计换为 picktime 站点；设备名缓存归一、出厂默认名一键生成唯一 MAC、图片页内置 PICKTIME 品牌默认图<br>
+      · 控制台 pt-3：新增<b>文字模式</b>——6 种版式（公告卡 / 文字卡 / 价签卡 / 金句横排 / 竖排古籍 / 大字单句）、7 款内置字体 + 系统兜底、本地字体导入、三色画布预览、保存 PNG、草稿自动保存；下发前自动检查并切到场景 5，复用既有传图通道（固件未改）<br>
       · 镜像：<code>picktime-42-v1.1.0.bin</code>，141390 B（+22 B，用于存放加长后的广播名格式串），仍占 35 个 4 KB 扇区<br>
       · <b>已实机验证</b>：2026-12-25 BLE OTA 刷入后开机、界面、连接与传图正常
     </div>
@@ -309,8 +310,8 @@
       </div>
       <div class="step">
         <div class="n">3</div>
-        <h4>传图 / 排课 / 升级</h4>
-        <p>图片页推 1bpp 位图；课程表在网页排好一键下发；OTA 页选 <code>.bin</code> 在线升级，失败可回退。</p>
+        <h4>传图 / 文字 / 排课 / 升级</h4>
+        <p>「文字模式」选版式、打几个字就能生成页面并下发；图片页推 1bpp 位图；课程表在网页排好一键下发；OTA 页选 <code>.bin</code> 在线升级，失败可回退。</p>
       </div>
     </div>
     <div class="note">
@@ -356,11 +357,11 @@
           </div>
         </div>
         <p class="dl-desc">
-          浏览器直接连设备：对时、走时校准、温度标定、传图、课程表、自定节日、BLE OTA 与 SWS 烧录都在一个页面；图片页内置 PICKTIME 品牌默认图，出厂默认名可一键生成唯一名称。
+          浏览器直接连设备：对时、走时校准、温度标定、传图、文字模式（6 版式 / 7 字体 / 保存 PNG）、课程表、自定节日、BLE OTA 与 SWS 烧录都在一个页面；图片页内置 PICKTIME 品牌默认图，出厂默认名可一键生成唯一名称。
           页面侧栏的「返回下载介绍页」可回到这里。
         </p>
         <div class="dl-meta">
-          <span class="dl-tag">pt-2</span>
+          <span class="dl-tag">pt-3</span>
           <span class="dl-tag">Web Bluetooth</span>
           <span class="dl-tag">无需安装</span>
         </div>
@@ -369,7 +370,7 @@
       </div>
     </div>
     <div class="note">
-      控制台所需脚本已全部内联，单独一个 HTML 文件即可使用；下载的固件包可直接用控制台的 OTA 或串口烧录页选择，不需要解压。
+      控制台所需脚本与 7 款文字模式字体（<code>fonts/*.woff2</code>，共约 5.8 MB）放在同一目录下即可使用，无需安装；下载的固件包可直接用控制台的 OTA 或串口烧录页选择，不需要解压。
     </div>
 
     <div class="section-title">更新日志</div>
@@ -378,6 +379,11 @@
         <tr><th>版本</th><th>日期</th><th>变更</th></tr>
       </thead>
       <tbody>
+        <tr>
+          <td class="name">控制台 pt-3</td>
+          <td class="k">2026-12-26</td>
+          <td>新增<b>文字模式</b>页签（左侧「传图」之后）：标题 / 正文 / 底文三段文字 + 6 种版式（公告卡·红色标题栏 / 文字卡·简洁留白 / 价签卡·大号数字 / 金句横排 / 竖排古籍 / 大字单句）+ 7 款内置字体（鸿蒙黑体 / 鸿蒙粗黑 / 现代黑体 / 古典宋体 / 小米黑体 / 手写楷体 / 海报斜黑，另有系统兜底）+ 本地字体导入；400×300 三色预览（4× 超采样后量化到白 / 黑 / 红）、字号滑杆、颜色与对齐、超长溢出提示；一键下发（先读 0x0B 确认在场景 5，不在则确认后自动切页，再走既有传图通道）；「保存 PNG」导出三色位图；草稿自动保存、刷新还原。一期只做 400×300 横屏，固件未改（仍 pt-1）。</td>
+        </tr>
         <tr>
           <td class="name">控制台 pt-2</td>
           <td class="k">2026-12-25</td>
