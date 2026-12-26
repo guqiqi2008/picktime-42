@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""picktime 4.2 控制台构建脚本（pt-5）
+"""picktime 4.2 控制台构建脚本（pt-6）
 
 输入: build/reference/tlsr8359.html（原版单文件控制台，只读参考）
       assets/picktime-default-400x300.png（PICKTIME 品牌默认图，build_default_image.py 生成）
@@ -13,6 +13,11 @@
      PICKTIME_xxxxxx）时，日志与界面统一显示 PICKTxxxxxx（旧品牌前缀用字符码拼出）
   3. 唯一名称：识别出厂默认名（PICKT030201），一键生成随机 MAC（0xE5 写 0x76000 并重启）
   4. 图片页默认图：内嵌 PICKTIME 品牌默认图（400×300 三色），可「载入默认品牌图」/「一键写入默认图」
+  4c. 自定义传图（pt-6）：把 2.13 控制台 build35「自定义图片上传」移植到 4.2（400×300）：
+     导航 / 页面「传图」改名「自定义传图」；同一工作区完成 裁切（铺满裁剪 / 完整显示留白 / 拉伸填满）·
+     旋转 90° · 缩放 10~300% · 拖动定位 · 居中重置 · 抖动算法（黑白红·纯色吸附 bwr_solid + 边缘平滑
+     2×/3×/4× 超采样 / 黑白红 Floyd-Steinberg / Atkinson / 黑白 Bayer / 二值化）· 阈值 · 画笔 / 输入文字
+     微调并吸附严格三色 · 保存 PNG · 场景 5 检查后走既有 sendimg()；2.13 的壁纸库不移植。
   4b. 场景 5 进入守护（pt-4）：固件只在 epd_buffer 还留着主机位图（0x0B 的 pic_ready=1）时
      显示主机图，否则切到场景 5 会画它内置的交流群二维码页。点「5 图片 / 品牌」时先读 0x0B：
      pic_ready=1 直接切页保留上次的图；pic_ready=0 则先写入 PICKTIME 品牌默认图再停在场景 5
@@ -35,7 +40,7 @@ BAIDU_ID = "81dde4c2d5ad6f29bb5b2018fbd5cffc"
 OLD_BAIDU_ID = "7331184a3c570641dee9ef87b68c54be"
 FW_NAME = "picktime-42-v1.1.0.bin"
 FW_PATH = f"firmware/{FW_NAME}"
-CONSOLE_STAMP = "pt-5 · 2026-12-26"
+CONSOLE_STAMP = "pt-6 · 2026-12-26"
 
 # ---------- 文字模式（第 14 段）素材：参考 2.13 控制台【文字模式】，适配 400×300 横屏 ----------
 FONT_DIR = HERE.parent / "fonts"
@@ -637,6 +642,819 @@ addLog('文字模式：先切到场景 5「图片 / 品牌」…（走 setSceneD
 '''
 
 
+# ---------- 第 15 段（pt-6）：自定义传图素材（移植 2.13 控制台 build35 自定义图片上传，适配 400×300）----------
+# 2.13 的在线壁纸库（build33 / presets）明确不移植。
+PT6_CSS = r"""				/* ================= 自定义传图（pt-6，移植自 2.13 控制台 build35 自定义图片上传）================= */
+				.pt6-pick { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; margin-top: 4px;
+					border: 1px dashed #d5cfc2; border-radius: 10px; background: #faf9f6; }
+				.pt6-pick .pt6-ico { width: 30px; height: 30px; border-radius: 8px; background: var(--ink); color: #fff;
+					display: grid; place-items: center; flex: none; }
+				.pt6-pick input[type=file] { font-size: 12.5px; }
+				.pt6-file { margin-left: auto; font-size: 12px; color: var(--ink-3); max-width: 100%; overflow: hidden;
+					text-overflow: ellipsis; white-space: nowrap; }
+				.pt6-file.on { color: var(--ink); font-weight: 600; }
+				.pt6-panel { margin-top: 10px; padding: 12px 14px 10px; border: 1px solid var(--line); border-top: 3px solid var(--accent);
+					border-radius: 10px; background: #fff; }
+				.pt6-head { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-bottom: 10px; font-size: 11.5px;
+					color: var(--ink-3); line-height: 1.6; }
+				.pt6-head b { font-size: 13px; color: var(--ink); letter-spacing: .2px; }
+				.pt6-tag { display: inline-block; padding: 1px 8px; border-radius: 99px; font-size: 10.5px; font-weight: 700; letter-spacing: .4px;
+					background: var(--accent-soft); color: var(--accent); border: 1px solid #f3c9c4; }
+				.pt6-empty { margin: 2px 0 10px; padding: 8px 10px; border: 1px dashed var(--line); border-radius: 8px;
+					background: #faf9f6; font-size: 12px; color: var(--ink-3); line-height: 1.6; }
+				.pt6-sec { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; padding: 8px 10px;
+					border: 1px solid #ece8df; border-radius: 8px; background: #fbfaf7; }
+				.pt6-sec-title { flex: none; min-width: 34px; font-size: 11.5px; font-weight: 700; color: var(--ink); letter-spacing: .3px; }
+				.pt6-sec .pt6-field, .pt6-tools .pt6-field { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--ink-2); }
+				.pt6-sec button, .pt6-tools button { padding: 5px 11px; font-size: 12.5px; }
+				.pt6-flow { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px; margin-top: 10px; }
+				.pt6-stagewrap { flex: 1 1 420px; min-width: 300px; max-width: 520px; }
+				.pt6-stage { position: relative; width: 100%; max-width: 520px; border: 1px solid #333; border-radius: 3px;
+					overflow: hidden; background: #fff; cursor: grab; }
+				.pt6-stage:active { cursor: grabbing; }
+				.pt6-stage canvas { display: block; width: 100%; height: auto; max-width: 520px; image-rendering: auto;
+					border: 0; border-radius: 0; box-shadow: none; cursor: grab; touch-action: none; }
+				.pt6-stage-hint { position: absolute; left: 6px; bottom: 6px; font-size: 11px; color: #666;
+					background: rgba(255,255,255,.75); padding: 2px 6px; border-radius: 4px; pointer-events: none; }
+				.pt6-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+				.pt6-side { flex: 0 0 auto; display: flex; flex-direction: column; gap: 6px; }
+				.pt6-preview-wrap { display: flex; flex-direction: column; gap: 6px; width: 400px; max-width: 100%; }
+				.pt6-preview-label { font-size: 12px; color: var(--ink-3); }
+				.pt6-side #canvas { display: block; width: 400px; max-width: 100%; height: auto; cursor: crosshair; }
+				.pt6-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; padding-top: 10px;
+					border-top: 1px dashed var(--line); }
+				.pt6-actions .pt6-actions-tag { margin-right: auto; font-size: 11.5px; color: var(--ink-3); }
+				.pt6-actions button.primary-lg { width: auto; flex: 0 1 auto; padding: 9px 18px; }
+				@media (max-width: 1100px) { .pt6-side { flex: 1 1 100%; } .pt6-preview-wrap { width: 100%; max-width: 400px; } }
+"""
+
+PT6_DITHER_JS = r"""// ==================== 自定义传图 dither 算法（pt-6，移植自 2.13 js/dithering.js）====================
+
+// 黑白红·纯色吸附（不抖动）
+// 不做误差扩散：偏红像素一律输出 #FF0000，其余按亮度归黑/白。
+// 任意深红/暗红图片都能得到纯红字，不会像 Atkinson 那样把亮度差抖成黑点。
+function ditheringCanvasSolid(canvas, threshold) {
+  const t = (typeof threshold === 'number' && !isNaN(threshold)) ? threshold : 128;
+  const ctx = canvas.getContext('2d');
+  const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const d = imageData.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const r = d[i], g = d[i+1], b = d[i+2];
+    const isRed = (r > 70) && ((r - Math.max(g, b)) > 90);
+    if (isRed) {
+      d[i] = 255; d[i+1] = 0; d[i+2] = 0;
+    } else {
+      const lum = 0.299*r + 0.587*g + 0.114*b;
+      const white = lum >= t;
+      d[i] = white ? 255 : 0;
+      d[i+1] = white ? 255 : 0;
+      d[i+2] = white ? 255 : 0;
+    }
+    d[i+3] = 255;
+  }
+  ctx.putImageData(imageData, 0, 0);
+}
+
+// 高质量缩放：白底 + 保持比例居中（拉伸会让字形变形、边缘更粗糙）
+function drawFitted(ctx, image, W, H, fit) {
+  if (fit === 'stretch') {
+    ctx.drawImage(image, 0, 0, image.width, image.height, 0, 0, W, H);
+    return;
+  }
+  const s = Math.min(W / image.width, H / image.height);
+  const dw = Math.max(1, Math.round(image.width * s));
+  const dh = Math.max(1, Math.round(image.height * s));
+  const dx = Math.floor((W - dw) / 2), dy = Math.floor((H - dh) / 2);
+  ctx.drawImage(image, 0, 0, image.width, image.height, dx, dy, dw, dh);
+}
+
+// 纯色吸附 + 超采样区域抗锯齿：
+// 1) 在 ss 倍源图上算每个目标像素的红色覆盖率 cov 与平均亮度 lum
+// 2) cov 做 3×3 均值平滑后阈值化，消除阶梯
+// 3) 孤立点清理（去掉孤立红点、补上红区孤立白洞）
+// 4) 非红区域按亮度归黑/白。输出严格只有黑 / 白 / 纯红三色。
+function ditheringCanvasSolidAA(srcCanvas, dstCanvas, threshold, ss) {
+  const t = (typeof threshold === 'number' && !isNaN(threshold)) ? threshold : 128;
+  const sdata = srcCanvas.getContext('2d').getImageData(0, 0, srcCanvas.width, srcCanvas.height).data;
+  const W = dstCanvas.width, H = dstCanvas.height, sw = srcCanvas.width, sh = srcCanvas.height;
+  const N = W * H;
+  const cov = new Float32Array(N), lum = new Float32Array(N);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      let red = 0, lumSum = 0, cnt = 0;
+      for (let j = 0; j < ss; j++) {
+        const sy = y*ss + j; if (sy >= sh) continue;
+        for (let i = 0; i < ss; i++) {
+          const sx = x*ss + i; if (sx >= sw) continue;
+          const p = (sy*sw + sx) * 4;
+          const r = sdata[p], g = sdata[p+1], b = sdata[p+2];
+          if ((r > 70) && (r - Math.max(g, b) > 90)) { red++; lumSum += 255; }
+          else lumSum += 0.299*r + 0.587*g + 0.114*b;
+          // 红色子像素按「白」计亮度：深红本身亮度很低，
+          // 否则覆盖率不足的边缘块会被误判成黑点；真正的黑色内容仍按原亮度判黑
+          cnt++;
+        }
+      }
+      const k = y*W + x;
+      cov[k] = cnt ? red/cnt : 0;
+      lum[k] = cnt ? lumSum/cnt : 255;
+    }
+  }
+  const sm = new Float32Array(N), mask = new Uint8Array(N);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      let s = 0;
+      for (let dy = -1; dy <= 1; dy++) {
+        const yy = Math.min(H-1, Math.max(0, y+dy));
+        for (let dx = -1; dx <= 1; dx++) {
+          const xx = Math.min(W-1, Math.max(0, x+dx));
+          s += cov[yy*W + xx];
+        }
+      }
+      sm[y*W + x] = s / 9;
+    }
+  }
+  for (let k = 0; k < N; k++) mask[k] = sm[k] >= 0.5 ? 1 : 0;
+  const nb = new Uint8Array(N);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const k = y*W + x;
+      nb[k] = (y>0 ? mask[k-W] : 0) + (y<H-1 ? mask[k+W] : 0)
+            + (x>0 ? mask[k-1] : 0) + (x<W-1 ? mask[k+1] : 0);
+    }
+  }
+  for (let k = 0; k < N; k++) {
+    if (mask[k] === 1 && nb[k] === 0) mask[k] = 0;
+    else if (mask[k] === 0 && nb[k] === 4) mask[k] = 1;
+  }
+  const dctx = dstCanvas.getContext('2d');
+  const out = dctx.createImageData(W, H);
+  const d = out.data;
+  for (let k = 0; k < N; k++) {
+    const o = k*4;
+    if (mask[k]) { d[o] = 255; d[o+1] = 0; d[o+2] = 0; }
+    else { const v = lum[k] >= t ? 255 : 0; d[o] = d[o+1] = d[o+2] = v; }
+    d[o+3] = 255;
+  }
+  dctx.putImageData(out, 0, 0);
+}
+"""
+
+PT6_IMG_PANEL = r'''		<!-- ---------- 自定义传图 ---------- -->
+		<section class="panel" data-panel="image">
+		<header class="page-head">
+			<div class="ph-text"><h1>自定义传图</h1><p>选图后在同一个工作区完成 裁切 · 旋转 · 缩放 · 抖动算法 · 画笔/文字微调，右侧 400×300 三色预览所见即所发，再流式下发到屏幕</p></div>
+			<div class="ph-chips"><span>400 × 300</span><span>三色</span><span>0x05 / 0x08</span></div>
+		</header>
+			<div class="group-head"><span>01</span><b>自定义传图</b><i>选图 / 裁切 / 旋转 / 缩放 / 抖动 / 微调</i></div>
+			<div class="card" id="pt6_card">
+				<div class="card-head">
+					<h2>自定义图片上传</h2>
+					<span class="hintline">裁切 · 旋转 · 缩放 · 抖动算法 → 屏幕</span>
+				</div>
+				<div class="pt6-pick">
+					<span class="pt6-ico" title="选择图片"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 002 2h12a2 2 0 002-2v-3"/></svg></span>
+					<input type="file" id="image_file" onchange="update_image()" accept=".png,.jpg,.jpeg,.bmp,.webp,.gif">
+					<span class="pt6-file" id="pt6_file">未选择图片</span>
+				</div>
+				<div class="toolbar" style="flex-wrap:wrap;gap:8px;margin-top:10px;">
+					<button class="ghost sm" type="button" onclick="ptLoadDefaultImg()" title="品牌默认画面：PICKTIME / 拾光签 + 控制台二维码（400×300 三色），取代旧的交流群二维码">载入默认品牌图</button>
+					<button class="secondary" type="button" data-conn onclick="ptSendDefaultImg()" disabled title="载入品牌默认图并立即传到设备（刷新约 15~40 秒）；图片页缓冲区没有主机位图时，点顶部「5 图片 / 品牌」也会自动写入">一键写入默认图</button>
+				</div>
+
+				<div class="pt6-panel" id="pt6_panel">
+					<div class="pt6-head"><span class="pt6-tag">统一工作区</span><b>裁切 · 旋转 · 缩放 · 抖动算法 → 屏幕</b><span>先拖动定位，再调算法与画笔，右侧三色预览所见即所发</span></div>
+					<div class="pt6-empty" id="pt6_empty">还没有可用图片：在上方选择图片后，这里会出现可拖动的裁切舞台与三色预览；也可以直接载入默认品牌图，或在右侧预览上直接画笔 / 输入文字。</div>
+
+					<div class="pt6-sec">
+						<span class="pt6-sec-title">构图</span>
+						<span class="pt6-field">缩放 <input type="range" id="crop_zoom" min="10" max="300" value="100" step="5" oninput="pt6CropZoom()" style="width:130px"> <b id="crop_zoom_val">100%</b></span>
+						<span class="pt6-field">适配
+							<select id="crop_fit" onchange="convert_dithering()">
+								<option value="cover" selected>铺满裁剪（推荐）</option>
+								<option value="contain">完整显示留白</option>
+								<option value="stretch">拉伸填满</option>
+							</select>
+						</span>
+						<button type="button" onclick="pt6CropRotate()">旋转 90°</button>
+						<button type="button" onclick="pt6CropCenter()">居中重置</button>
+					</div>
+
+					<div class="pt6-sec">
+						<span class="pt6-sec-title">算法</span>
+						<span class="pt6-field">抖动算法
+							<select id="dithering" data-remember="dithering" title="抖动算法" onchange="convert_dithering()">
+								<optgroup label="黑白红多色">
+									<option value="bwr_solid" selected>黑白红·纯色吸附（不出黑点，推荐）</option>
+									<option value="bwr_floydsteinberg">黑白红 Floyd-Steinberg</option>
+									<option value="bwr_Atkinson">黑白红 Atkinson</option>
+								</optgroup>
+								<optgroup label="黑白">
+									<option value="none">二值化</option>
+									<option value="bayer">Bayer</option>
+									<option value="floydsteinberg">Floyd-Steinberg</option>
+									<option value="Atkinson">Atkinson</option>
+								</optgroup>
+							</select>
+						</span>
+						<span class="pt6-field">阈值 <input type="number" max="255" min="0" value="125" id="threshold" data-remember="threshold" oninput="pt6DitherSoon()" onchange="convert_dithering()" style="width:64px"></span>
+						<span class="pt6-field">边缘平滑
+							<select id="solid_ss" title="超采样倍数，仅对「黑白红·纯色吸附」生效" onchange="convert_dithering()">
+								<option value="4">4× 超采样</option>
+								<option value="3">3×</option>
+								<option value="2">2×</option>
+								<option value="1" selected>关（硬边缘）</option>
+							</select>
+						</span>
+						<button class="ghost sm" type="button" onclick="reload_dither()" title="用当前源图与算法重新生成右侧预览">重新取模</button>
+					</div>
+
+					<div class="pt6-flow">
+						<div class="pt6-stagewrap">
+							<div class="pt6-stage" id="crop_stage" title="拖动画面定位">
+								<canvas id="crop_stage_canvas" width="800" height="600"></canvas>
+								<div class="pt6-stage-hint">在画面上拖动以定位</div>
+							</div>
+							<div id="tool-box" class="pt6-tools">
+								<span class="pt6-field">微调
+									<select id="canvas-mode">
+										<option value="paint">画笔</option>
+										<option value="font" title="输入完成后 点击：保存文本框">输入文字</option>
+									</select>
+								</span>
+								<span class="pt6-field">大小 <input type="number" max="20" min="1" step="1" value="3" id="paint-size" data-remember="paintSize" style="width:56px"></span>
+								<span class="pt6-field">颜色
+									<select id="paint-color" data-remember="paintColor">
+										<option value="black">黑色</option>
+										<option value="red">红色</option>
+										<option value="white">白色（擦除）</option>
+									</select>
+								</span>
+								<span class="pt6-field"><select id="font" title="字体" style="display: none;">
+									<option value="微软雅黑">微软雅黑</option>
+									<option value="黑体" selected>黑体</option>
+									<option value="仿宋">仿宋</option>
+									<option value="宋体">宋体</option>
+									<option value="楷体_GB2312">楷体_GB2312</option>
+									<option value="华文行楷">华文行楷</option>
+								</select></span>
+								<button type="button" id="update-text" style="display: none">保存文本框</button>
+								<button type="button" onclick="clear_canvas()">清空画布</button>
+							</div>
+							<input id="edit-font" style="max-width: 296px; position: fixed; border: black solid 1px; background-color: rgba(0,0,0,0); display: none; overflow: auto" />
+						</div>
+						<div class="pt6-side">
+							<div class="pt6-preview-wrap">
+								<div class="pt6-preview-label">三色预览（400×300，所见即所发 · 可直接用画笔 / 输入文字微调）</div>
+								<canvas id="canvas" width="400" height="300" title="拖动画笔微调（先在左侧选择画笔 / 输入文字）"></canvas>
+							</div>
+							<div class="legend">
+								<span><i class="color-dot" style="background:#000"></i>黑</span>
+								<span><i class="color-dot" style="background:#ff0000"></i>红</span>
+								<span><i class="color-dot" style="background:#fff"></i>白</span>
+								<span>· 像素只有这三色，与设备上看到的一致</span>
+							</div>
+						</div>
+					</div>
+
+					<div class="pt6-actions">
+						<span class="pt6-actions-tag">确认无误后：统一下发到屏幕（流式），或保存成 400×300 三色 PNG</span>
+						<button class="primary-lg" id="sendimgbutton" data-conn onclick="pt6Upload()" disabled>立即传图（流式）</button>
+						<button class="secondary" type="button" onclick="pt6SavePng()" title="把右侧 400×300 三色预览导出为 PNG（浏览器端，不需要连接设备）">保存 PNG</button>
+					</div>
+					<details class="hint" style="margin-top:10px">
+						<summary></summary>
+						<div>
+							· 选图后右侧预览即按当前算法从源图重新生成：裁切 / 旋转 / 缩放只改构图，抖动算法 / 阈值 / 边缘平滑只改取模方式，都不会破坏源图，可以反复调整。<br>
+							· 抖动算法：「黑白红·纯色吸附」不做误差扩散，偏红像素一律纯红、其余按亮度归黑 / 白，深红 / 暗红图片也能得到干净的红字；「边缘平滑」只对它生效（4×/3×/2× 超采样后做区域抗锯齿 + 孤立点清理，输出仍严格只有黑 / 白 / 纯红）。<br>
+							· 微调：在右侧三色预览上直接用「画笔」画，或切「输入文字」后点击画面输入再点「保存文本框」；每次落笔 / 写完后自动吸附回黑 / 白 / 纯红三色。调整构图或算法会按源图重绘预览，手动微调会被覆盖，建议先构图与抖动、再微调。<br>
+							· 「清空画布」会把画布填白并释放裁切源图；「重新取模」按源图（没有源图时按当前画布）重新生成；没有源图时（品牌默认图 / 文字模式写入的图）切算法会直接对当前画布取模。<br>
+							· 2.13 控制台的在线壁纸库（预制图片库 / 配色预设）暂不移植；「保存 PNG」导出 picktime-image-400x300-&lt;时间戳&gt;.png；下发走既有 0x05/0x24/0x26/0x08 流式通道，下发前先读 0x0B 确认屏幕在场景 5（不在则询问后切页，走 setSceneDirect 不触发品牌默认图）。
+						</div>
+					</details>
+				</div>
+			</div>
+
+			<div class="group-head"><span>02</span><b>下发与刷新</b><i>双平面流式传输</i></div>
+			<div class="card">
+				<div class="card-head">
+					<h2>传送到屏幕</h2>
+					<span class="hintline">流式传输 · 243 B/包</span>
+				</div>
+				<div class="toolbar" style="margin-top:4px">
+					<button id="refreshbutton" data-conn onclick="refreshOnly()" disabled>只刷新 0x08</button>
+					<button id="statusbutton" data-conn onclick="readStatus()" disabled>读状态 0x0B</button>
+					<button id="versionbutton" data-conn onclick="readVersion()" disabled>读版本 0xFE</button>
+					<button class="secondary" id="selftestbutton" data-conn onclick="selftest()" disabled>全屏黑自检 0x0C</button>
+				</div>
+				<details class="hint">
+					<summary></summary>
+					<div>0x05 起流 → 0x06/0x07 分两遍传黑、红面 → 0x08 异步刷新。bit=0 为有色；日志收满 30000 字节才算传完，数据够但没刷出来就点「只刷新」。</div>
+				</details>
+			</div>
+		</section>'''
+
+PT6_WORK_JS = r"""		// ==================== 自定义传图（pt-6，移植自 2.13 控制台 build35 自定义图片上传）====================
+		// 一次选图 → 同一工作区完成 裁切 / 旋转 90° / 缩放 / 适配 / 抖动算法（含黑白红·纯色吸附 + 超采样边缘平滑）
+		// → 右侧 #canvas（400×300 三色预览，所见即所发）→ 画笔 / 输入文字微调吸附三色 → sendimg() 流式下发 / 保存 PNG。
+		// 2.13 的在线壁纸库（build33 / presets）不移植；坐标基准始终是 400×300（舞台 800×600 = 2×）。
+		const PT6_W = 400, PT6_H = 300, PT6_STAGE = 2, PT6_MAXW = 1600, PT6_MAXH = 1200;
+		const pt6Crop = { img: null, name: '', zoom: 1, panX: 0, panY: 0, rot: 0, raf: 0 };
+		let pt6Hi = null;
+		let pt6DitherTimer = 0;
+
+		function pt6Dither() {
+			const canvas = document.getElementById('canvas');
+			if (!canvas) return;
+			const ctx = canvas.getContext('2d');
+			const sel = document.getElementById('dithering');
+			const mode = sel ? sel.value : 'bwr_solid';
+			const thEl = document.getElementById('threshold');
+			const t = thEl ? parseInt(thEl.value, 10) : 125;
+			const th = isNaN(t) ? 125 : t;
+			if (!pt6Crop.img) {
+				// 没有裁切源图（品牌默认图 / 文字模式写入 / 手绘）：直接对当前画布取模，兼容旧「重新取模」用法
+				if (mode === 'bwr_solid') ditheringCanvasSolid(canvas, th);
+				else if (mode.indexOf('bwr') === 0) ditheringCanvasByPalette(canvas, bwrPalette, mode);
+				else dithering(ctx, canvas.width, canvas.height, th, mode);
+				return;
+			}
+			if (mode === 'bwr_solid') {
+				const ssEl = document.getElementById('solid_ss');
+				const ss = ssEl ? (parseInt(ssEl.value, 10) || 1) : 1;
+				if (ss > 1) {
+					// 超采样：按同一裁切构图在 ss 倍高分画布上重绘原图，再交给 ditheringCanvasSolidAA
+					const hi = pt6Hi || document.createElement('canvas');
+					if (hi.width !== canvas.width * ss || hi.height !== canvas.height * ss) {
+						hi.width = canvas.width * ss; hi.height = canvas.height * ss;
+					}
+					pt6Hi = hi;
+					pt6CropDrawTo(hi.getContext('2d'), hi.width, hi.height, ss);
+					ditheringCanvasSolidAA(hi, canvas, th, ss);
+				} else {
+					pt6CropDrawTo(ctx, canvas.width, canvas.height, 1);
+					ditheringCanvasSolid(canvas, th);
+				}
+			} else if (mode.indexOf('bwr') === 0) {
+				pt6CropDrawTo(ctx, canvas.width, canvas.height, 1);
+				ditheringCanvasByPalette(canvas, bwrPalette, mode);
+			} else {
+				pt6CropDrawTo(ctx, canvas.width, canvas.height, 1);
+				dithering(ctx, canvas.width, canvas.height, th, mode);
+			}
+		}
+
+		function convert_dithering() { pt6Dither(); }
+
+		function pt6DitherSoon() {
+			if (pt6DitherTimer) clearTimeout(pt6DitherTimer);
+			pt6DitherTimer = setTimeout(function () { pt6DitherTimer = 0; pt6Dither(); }, 120);
+		}
+
+		function reload_dither() {
+			// 重新取模：有裁切源图时按源图重算，没有时对当前画布取模
+			pt6Dither();
+			addLog('已重新取模', 'ok', 'img');
+		}
+
+		function clear_canvas() {
+			if (confirm('确认清空画布？')) {
+				const canvas = document.getElementById('canvas');
+				const ctx = canvas.getContext('2d');
+				ctx.fillStyle = '#fff';
+				ctx.fillRect(0, 0, canvas.width, canvas.height);
+				pt6ClearSource();   // 同时释放裁切源图，避免之后调缩放 / 算法又把图重新画回来
+				addLog('画布已清空（裁切源图已释放）', 'ok', 'img');
+			}
+		}
+
+		// 画笔 / 文字微调后把抗锯齿杂色吸附回黑 / 白 / 纯红三色（下发位图必须严格三色）
+		function pt6Snap(canvas) {
+			const c = canvas || document.getElementById('canvas');
+			if (!c) return;
+			const ctx = c.getContext('2d');
+			const img = ctx.getImageData(0, 0, c.width, c.height);
+			const d = img.data;
+			for (let i = 0; i < d.length; i += 4) {
+				const r = d[i], g = d[i+1], b = d[i+2];
+				if ((r === 255 && g === 255 && b === 255) || (r === 0 && g === 0 && b === 0) || (r === 255 && g === 0 && b === 0)) continue;
+				const dw = (255 - r) * (255 - r) + (255 - g) * (255 - g) + (255 - b) * (255 - b);
+				const dk = r * r + g * g + b * b;
+				const dr = (255 - r) * (255 - r) + g * g + b * b;
+				if (dr <= dw && dr <= dk && dr < 60000) { d[i] = 255; d[i+1] = 0; d[i+2] = 0; }
+				else if (dk <= dw) { d[i] = 0; d[i+1] = 0; d[i+2] = 0; }
+				else { d[i] = 255; d[i+1] = 255; d[i+2] = 255; }
+				d[i+3] = 255;
+			}
+			ctx.putImageData(img, 0, 0);
+		}
+
+		// 把文字写进三色预览（font 为字体族名，size 与画笔「大小」同口径：像素 = size × 10）
+		function pt6DrawText(text, x, y, size, color, font) {
+			if (!text) return;
+			const canvas = document.getElementById('canvas');
+			if (!canvas) return;
+			const ctx = canvas.getContext('2d');
+			const px = Math.max(1, parseInt(size, 10) || 3) * 10;
+			ctx.save();
+			ctx.font = 'bold ' + px + 'px ' + (font || '黑体');
+			ctx.fillStyle = color || 'black';
+			ctx.textBaseline = 'alphabetic';
+			ctx.fillText(String(text), x, y);
+			ctx.restore();
+			pt6Snap(canvas);
+		}
+
+		function pt6CropLoad(file) {
+			const lab = document.getElementById('pt6_file');
+			if (lab) { lab.textContent = '已选择：' + file.name; lab.classList.add('on'); }
+			const url = URL.createObjectURL(file);
+			const img = new Image();
+			img.onload = function () {
+				URL.revokeObjectURL(url);
+				let w = img.naturalWidth, h = img.naturalHeight;
+				if (w > PT6_MAXW || h > PT6_MAXH) {
+					// 大图先降采样（保持比例、最长边不超过 1600×1200），拖动与超采样更流畅
+					const s = Math.min(PT6_MAXW / w, PT6_MAXH / h);
+					const c = document.createElement('canvas');
+					c.width = Math.max(1, Math.round(w * s)); c.height = Math.max(1, Math.round(h * s));
+					c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+					pt6Crop.img = c;
+				} else {
+					pt6Crop.img = img;
+				}
+				pt6Crop.name = file.name;
+				pt6Crop.zoom = 1; pt6Crop.panX = 0; pt6Crop.panY = 0; pt6Crop.rot = 0;
+				const z = document.getElementById('crop_zoom'); if (z) z.value = 100;
+				const zv = document.getElementById('crop_zoom_val'); if (zv) zv.textContent = '100%';
+				const emp = document.getElementById('pt6_empty'); if (emp) emp.style.display = 'none';
+				pt6CropRender();
+				addLog('图片已加载并取模：' + file.name + '（可拖动作裁切 / 旋转 90° / 缩放 / 调抖动算法，右侧三色预览所见即所发）', 'ok', 'img');
+			};
+			img.onerror = function () { URL.revokeObjectURL(url); addLog('图片解码失败：' + file.name, 'err', 'img'); };
+			img.src = url;
+		}
+
+		// 把当前裁切构图（适配方式 / 缩放 / 旋转 / 拖动偏移）画到任意画布：W×H 为画布像素，scale 为相对目标 400×300 的倍率
+		function pt6CropDrawTo(ctx, W, H, scale) {
+			ctx.fillStyle = '#ffffff';
+			ctx.fillRect(0, 0, W, H);
+			const img = pt6Crop.img; if (!img) return;
+			const sw = img.width || img.naturalWidth, sh = img.height || img.naturalHeight;
+			const swap = (pt6Crop.rot % 2) === 1;
+			const ew = swap ? sh : sw, eh = swap ? sw : sh;
+			const fitEl = document.getElementById('crop_fit');
+			const fit = fitEl ? fitEl.value : 'cover';
+			let sx, sy;
+			if (fit === 'stretch') {
+				sx = (W / ew) * pt6Crop.zoom; sy = (H / eh) * pt6Crop.zoom;
+			} else {
+				const base = (fit === 'cover') ? Math.max(W / ew, H / eh) : Math.min(W / ew, H / eh);
+				sx = sy = base * pt6Crop.zoom;
+			}
+			ctx.save();
+			ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+			ctx.translate(W / 2 + pt6Crop.panX * scale, H / 2 + pt6Crop.panY * scale);
+			ctx.rotate(pt6Crop.rot * Math.PI / 2);
+			ctx.scale(sx, sy);
+			ctx.drawImage(img, -sw / 2, -sh / 2, sw, sh);
+			ctx.restore();
+		}
+
+		function pt6CropRenderLight() {
+			// 轻量预览：拖动 / 缩放只重画舞台，再用 rAF 合并重算三色预览
+			const st = document.getElementById('crop_stage_canvas');
+			if (st) {
+				const ctx = st.getContext('2d');
+				ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+				pt6CropDrawTo(ctx, st.width, st.height, PT6_STAGE);
+			}
+			if (pt6Crop.raf) cancelAnimationFrame(pt6Crop.raf);
+			pt6Crop.raf = requestAnimationFrame(function () { pt6Crop.raf = 0; pt6Dither(); });
+		}
+
+		function pt6CropRender() {
+			const st = document.getElementById('crop_stage_canvas');
+			if (st) {
+				const ctx = st.getContext('2d');
+				ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+				pt6CropDrawTo(ctx, st.width, st.height, PT6_STAGE);
+			}
+			pt6Dither();
+		}
+
+		function pt6CropZoom() {
+			const z = document.getElementById('crop_zoom');
+			if (!z) return;
+			pt6Crop.zoom = (parseInt(z.value, 10) || 100) / 100;
+			const zv = document.getElementById('crop_zoom_val');
+			if (zv) zv.textContent = z.value + '%';
+			pt6CropRenderLight();
+		}
+
+		function pt6CropRotate() {
+			pt6Crop.rot = (pt6Crop.rot + 1) % 4;
+			pt6CropRender();
+		}
+
+		function pt6CropCenter() {
+			pt6Crop.panX = 0; pt6Crop.panY = 0; pt6Crop.zoom = 1;
+			const z = document.getElementById('crop_zoom'); if (z) z.value = 100;
+			const zv = document.getElementById('crop_zoom_val'); if (zv) zv.textContent = '100%';
+			pt6CropRender();
+		}
+
+		// 释放裁切源图（品牌默认图写入 / 清空画布 / 一键写入默认图时）：舞台回到空白，源文件选择可重新触发
+		function pt6ClearSource() {
+			pt6Crop.img = null; pt6Crop.name = '';
+			pt6Crop.zoom = 1; pt6Crop.panX = 0; pt6Crop.panY = 0; pt6Crop.rot = 0;
+			if (pt6Crop.raf) { cancelAnimationFrame(pt6Crop.raf); pt6Crop.raf = 0; }
+			const z = document.getElementById('crop_zoom'); if (z) z.value = 100;
+			const zv = document.getElementById('crop_zoom_val'); if (zv) zv.textContent = '100%';
+			const st = document.getElementById('crop_stage_canvas');
+			if (st) { const c = st.getContext('2d'); c.fillStyle = '#ffffff'; c.fillRect(0, 0, st.width, st.height); }
+			const emp = document.getElementById('pt6_empty'); if (emp) emp.style.display = '';
+			const lab = document.getElementById('pt6_file'); if (lab) { lab.textContent = '未选择图片'; lab.classList.remove('on'); }
+			const fi = document.getElementById('image_file'); if (fi) { try { fi.value = ''; } catch (e) { } }
+		}
+
+		// 还原裁切构图状态（场景 5 自动写品牌默认图后由 ptRestoreCanvas 调用；只画舞台，画布像素由调用方还原）
+		function pt6ApplyCropState(st) {
+			if (!st) return;
+			pt6Crop.img = st.img || null; pt6Crop.name = st.name || '';
+			pt6Crop.zoom = st.zoom || 1; pt6Crop.panX = st.panX || 0; pt6Crop.panY = st.panY || 0; pt6Crop.rot = st.rot || 0;
+			const z = document.getElementById('crop_zoom'); if (z) z.value = Math.round(pt6Crop.zoom * 100);
+			const zv = document.getElementById('crop_zoom_val'); if (zv) zv.textContent = Math.round(pt6Crop.zoom * 100) + '%';
+			const fit = document.getElementById('crop_fit'); if (fit && st.fit) fit.value = st.fit;
+			const ss = document.getElementById('solid_ss'); if (ss && st.ss) ss.value = st.ss;
+			const emp = document.getElementById('pt6_empty'); if (emp) emp.style.display = pt6Crop.img ? 'none' : '';
+			const lab = document.getElementById('pt6_file');
+			if (lab) {
+				lab.textContent = pt6Crop.name ? ('已选择：' + pt6Crop.name) : '未选择图片';
+				if (pt6Crop.name) lab.classList.add('on'); else lab.classList.remove('on');
+			}
+			const stc = document.getElementById('crop_stage_canvas');
+			if (stc) {
+				const c = stc.getContext('2d');
+				c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+				pt6CropDrawTo(c, stc.width, stc.height, PT6_STAGE);
+			}
+		}
+
+		// 保存 PNG：400×300 三色位图（浏览器端下载，不需要连接设备）
+		function pt6SavePng() {
+			const c = document.getElementById('canvas');
+			if (!c) return;
+			c.toBlob(function (blob) {
+				if (!blob) { addLog('PNG 导出失败', 'err', 'img'); return; }
+				const url = URL.createObjectURL(blob);
+				const a = document.createElement('a');
+				a.href = url;
+				a.download = 'picktime-image-400x300-' + Date.now() + '.png';
+				document.body.appendChild(a); a.click(); document.body.removeChild(a);
+				setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+				addLog('已保存 PNG：picktime-image-400x300 三色位图', 'ok', 'img');
+			}, 'image/png');
+		}
+
+		// 统一上传入口：先读 0x0B 确认屏幕在场景 5（不在则询问后用 setSceneDirect 切页，不触发品牌默认图覆盖），再走既有 sendimg()
+		async function pt6Upload() {
+			if (!epdCharacteristic) { addLog('请先连接设备', 'warn', 'img'); return; }
+			let st = null;
+			try { st = await readStatusOnce(8000, true); } catch (e) { st = lastStatus || null; }
+			if (!(st && st.scene === 5)) {
+				const known = !!(st && typeof st.scene === 'number' && SCENE_NAMES[st.scene]);
+				const cur = known ? ('在「' + SCENE_NAMES[st.scene] + '」页') : '不在「图片 / 品牌」页（刚没读到状态，可能正在刷新）';
+				const ok = confirm('当前屏幕' + cur + '，不是场景 5「图片 / 品牌」。\n\n自定义图要显示在屏幕上，需要先把设备切到场景 5（切页整刷约 20 秒），再传图刷新约 15~40 秒。\n\n现在切换并继续下发？');
+				if (!ok) { addLog('已取消下发：场景检查未通过', 'warn', 'img'); return; }
+				addLog('自定义传图：先切到场景 5「图片 / 品牌」…（走 setSceneDirect，只切页不触发品牌默认图，切完立刻下发当前画布）', 'up', 'img');
+				await setSceneDirect(5);
+			}
+			await sendimg();
+		}
+"""
+
+PT6_UPDATE_JS = r"""		// 自定义传图：选图入口（pt-6）。与 2.13 build35 的「自定义图片上传」一致：
+		// 先载入为裁切源图并重置构图，再由 pt6CropRender → pt6Dither 统一生成 400×300 三色预览。
+		function update_image() {
+			const fileInput = document.getElementById('image_file');
+			if (!fileInput || !fileInput.files || fileInput.files.length === 0) return;
+			pt6CropLoad(fileInput.files[0]);
+		}
+"""
+
+PT6_DRAW_JS = r"""		// ---- 画布微调（pt-6，移植自 2.13 build35）：画笔 / 输入文字两种模式 ----
+		// 画笔：在右侧 400×300 三色预览上按住拖动；输入文字：点击画面定位文本框，输入后点「保存文本框」写入。
+		// 每次落笔结束 / 写入文字后调用 pt6Snap()，把抗锯齿杂色吸附回黑 / 白 / 纯红三色。
+		function setupDrawing() {
+			const canvas = document.getElementById('canvas');
+			if (!canvas) return;
+			const ctx = canvas.getContext('2d');
+			const modeSel = document.getElementById('canvas-mode');
+			const sizeEl = document.getElementById('paint-size');
+			const colorEl = document.getElementById('paint-color');
+			const fontSel = document.getElementById('font');
+			const editor = document.getElementById('edit-font');
+			const updateBtn = document.getElementById('update-text');
+			let drawing = false, lastX = 0, lastY = 0, editorMoving = false;
+
+			function getPos(clientX, clientY) {
+				const rect = canvas.getBoundingClientRect();
+				return {
+					x: (clientX - rect.left) * (canvas.width / (rect.width || canvas.width)),
+					y: (clientY - rect.top) * (canvas.height / (rect.height || canvas.height))
+				};
+			}
+			function curMode() { return modeSel ? modeSel.value : 'paint'; }
+			function curColor() { return colorEl ? colorEl.value : 'black'; }
+			function curSize() {
+				const n = sizeEl ? parseInt(sizeEl.value, 10) : 3;
+				return isNaN(n) || n < 1 ? 1 : n;
+			}
+			function styleEditor() {
+				if (!editor) return;
+				editor.style.fontSize = (curSize() * 10) + 'px';
+				editor.style.color = curColor();
+				if (fontSel) editor.style.fontFamily = fontSel.value;
+				editor.style.fontWeight = 'bold';
+			}
+			function openEditor(clientX, clientY) {
+				if (!editor) return;
+				editor.style.display = 'block';
+				editor.style.left = Math.round(clientX) + 'px';
+				editor.style.top = Math.round(clientY) + 'px';
+				styleEditor();
+				try { editor.focus(); } catch (e) { }
+			}
+			function syncMode() {
+				const isFont = curMode() === 'font';
+				if (updateBtn) updateBtn.style.display = isFont ? 'inline-block' : 'none';
+				if (fontSel) fontSel.style.display = isFont ? 'inline-block' : 'none';
+				if (!editor) return;
+				if (isFont) {
+					editor.style.display = 'block';
+					if (!editor.style.left || editor.style.left === 'auto') {
+						const r = canvas.getBoundingClientRect();
+						editor.style.left = Math.round(r.left + 8) + 'px';
+						editor.style.top = Math.round(r.top + 8) + 'px';
+					}
+					styleEditor();
+				} else {
+					editor.style.display = 'none';
+				}
+			}
+
+			function dab(pos) {
+				ctx.fillStyle = curColor();
+				ctx.beginPath();
+				ctx.arc(pos.x, pos.y, Math.max(0.5, curSize() / 2), 0, Math.PI * 2);
+				ctx.fill();
+			}
+			function stroke(from, to) {
+				ctx.strokeStyle = curColor();
+				ctx.lineWidth = curSize();
+				ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+				ctx.beginPath();
+				ctx.moveTo(from.x, from.y);
+				ctx.lineTo(to.x, to.y);
+				ctx.stroke();
+			}
+			function down(clientX, clientY) {
+				if (curMode() === 'font') { openEditor(clientX, clientY); return; }
+				const pos = getPos(clientX, clientY);
+				drawing = true; lastX = pos.x; lastY = pos.y;
+				dab(pos);
+			}
+			function moveTo(clientX, clientY) {
+				if (!drawing || curMode() !== 'paint') return;
+				const pos = getPos(clientX, clientY);
+				stroke({ x: lastX, y: lastY }, pos);
+				lastX = pos.x; lastY = pos.y;
+			}
+			function up() {
+				if (!drawing) return;
+				drawing = false;
+				pt6Snap(canvas);
+			}
+
+			canvas.addEventListener('mousedown', function (e) { e.preventDefault(); down(e.clientX, e.clientY); });
+			canvas.addEventListener('mousemove', function (e) { if (drawing) moveTo(e.clientX, e.clientY); });
+			window.addEventListener('mouseup', up);
+			canvas.addEventListener('mouseleave', function () { if (drawing) up(); });
+			canvas.addEventListener('touchstart', function (e) { e.preventDefault(); if (e.touches[0]) down(e.touches[0].clientX, e.touches[0].clientY); }, { passive: false });
+			canvas.addEventListener('touchmove', function (e) { e.preventDefault(); if (e.touches[0]) moveTo(e.touches[0].clientX, e.touches[0].clientY); }, { passive: false });
+			canvas.addEventListener('touchend', function () { up(); });
+
+			if (updateBtn) updateBtn.onclick = function () {
+				if (!editor || !editor.value.length) { alert('请先输入文字'); return; }
+				editor.style.display = 'none';
+				const x0 = parseInt(editor.style.left, 10) || 0;
+				const y0 = parseInt(editor.style.top, 10) || 0;
+				const pos = getPos(x0, y0 + curSize() * 10);
+				pt6DrawText(editor.value, pos.x, pos.y, curSize(), curColor(), fontSel ? fontSel.value : '黑体');
+				editor.value = '';
+				addLog('文字已写入三色预览并吸附黑 / 白 / 纯红（点「立即传图（流式）」下发，或继续微调）', 'ok', 'img');
+			};
+			if (modeSel) modeSel.addEventListener('change', syncMode);
+			if (sizeEl) sizeEl.addEventListener('change', styleEditor);
+			if (colorEl) colorEl.addEventListener('change', styleEditor);
+			if (fontSel) fontSel.addEventListener('change', styleEditor);
+			if (editor) {
+				editor.addEventListener('mousedown', function () { editorMoving = true; });
+				editor.addEventListener('mousemove', function (e) {
+					styleEditor();
+					if (editorMoving) {
+						editor.style.left = Math.round(e.clientX - 20) + 'px';
+						editor.style.top = Math.round(e.clientY - 20) + 'px';
+					}
+				});
+				editor.addEventListener('mouseup', function () { editorMoving = false; });
+			}
+			window.addEventListener('mouseup', function () { editorMoving = false; });
+
+			// 默认值（与 2.13 build35 一致：画笔模式 / 黑体）
+			if (modeSel) modeSel.value = 'paint';
+			if (fontSel) fontSel.value = '黑体';
+			syncMode();
+
+			// ---- 裁切舞台拖动（按 CSS 实际宽度换算到 400×300 目标像素） ----
+			const stage = document.getElementById('crop_stage');
+			const stc = document.getElementById('crop_stage_canvas');
+			let stDrag = false, slx = 0, sly = 0;
+			function sdown(x, y) { if (!pt6Crop.img) return; stDrag = true; slx = x; sly = y; }
+			function smove(x, y) {
+				if (!stDrag || !pt6Crop.img) return;
+				const rect = stc ? stc.getBoundingClientRect() : null;
+				const k = (rect && rect.width) ? (PT6_W / rect.width) : 1;
+				pt6Crop.panX += (x - slx) * k;
+				pt6Crop.panY += (y - sly) * k;
+				slx = x; sly = y;
+				pt6CropRenderLight();
+			}
+			function sup() { if (stDrag) { stDrag = false; pt6Dither(); } }
+			if (stage && stc) {
+				stage.addEventListener('mousedown', function (e) { sdown(e.clientX, e.clientY); });
+				window.addEventListener('mousemove', function (e) { if (stDrag) smove(e.clientX, e.clientY); });
+				window.addEventListener('mouseup', sup);
+				stage.addEventListener('touchstart', function (e) { if (e.touches[0]) sdown(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+				stage.addEventListener('touchmove', function (e) {
+					if (e.touches[0]) { smove(e.touches[0].clientX, e.touches[0].clientY); if (e.cancelable) e.preventDefault(); }
+				}, { passive: false });
+				stage.addEventListener('touchend', sup);
+			}
+
+			// 初始状态：没有源图时显示空提示，舞台空白
+			if (!pt6Crop.img) {
+				const emp = document.getElementById('pt6_empty'); if (emp) emp.style.display = '';
+			}
+		}
+"""
+
+PT6_SNAPSHOT_JS = r"""		function ptCanvasSnapshot() {
+			// 自动写默认图会临时借用 #canvas 生成位图；先存一份用户画布（pt-6 起连同裁切构图状态），写完还回去。
+			try {
+				const c = document.getElementById('canvas');
+				const sel = document.getElementById('dithering');
+				const fit = document.getElementById('crop_fit');
+				const ss = document.getElementById('solid_ss');
+				return {
+					url: c.toDataURL('image/png'),
+					dither: sel ? sel.value : null,
+					crop: {
+						img: pt6Crop.img, name: pt6Crop.name, zoom: pt6Crop.zoom,
+						panX: pt6Crop.panX, panY: pt6Crop.panY, rot: pt6Crop.rot,
+						fit: fit ? fit.value : 'cover', ss: ss ? ss.value : '1'
+					}
+				};
+			} catch (e) { return null; }
+		}
+
+		async function ptRestoreCanvas(snap) {
+			if (!snap) return;
+			try {
+				await new Promise(function (resolve) {
+					const img = new Image();
+					img.onload = img.onerror = function () {
+						const c = document.getElementById('canvas');
+						const ctx = c.getContext('2d');
+						ctx.save();
+						ctx.imageSmoothingEnabled = false;
+						ctx.fillStyle = '#fff';
+						ctx.fillRect(0, 0, c.width, c.height);
+						ctx.drawImage(img, 0, 0, c.width, c.height);
+						ctx.restore();
+						const sel = document.getElementById('dithering');
+						if (sel && snap.dither) sel.value = snap.dither;
+						if (snap.crop && typeof pt6ApplyCropState === 'function') pt6ApplyCropState(snap.crop);
+						resolve();
+					};
+					img.src = snap.url;
+				});
+			} catch (e) { /* 还原失败不影响设备 */ }
+		}
+"""
+
+
 def die(msg: str) -> None:
     print("[FAIL] " + msg, file=sys.stderr)
     raise SystemExit(1)
@@ -667,6 +1485,17 @@ def main() -> None:
         if n != count:
             die(f"期望命中 {count} 次，实际 {n} 次：{old[:90]!r}")
         text = text.replace(old, new)
+
+    def rep_block(start: str, end: str, new: str, label: str = "") -> None:
+        """把 text 中从 start 开始到 end 结束（含）的唯一片段替换为 new。"""
+        nonlocal text
+        i0 = text.find(start)
+        if i0 < 0:
+            die(f"找不到片段起点（{label}）：{start[:70]!r}")
+        i1 = text.find(end, i0)
+        if i1 < 0:
+            die(f"找不到片段终点（{label}）：{end[:70]!r}")
+        rep(text[i0:i1 + len(end)], new, 1)
 
     # ---------- 1. 页面标题 ----------
     rep("<title>TLSR8359 三色屏控制台（传图 / 对时 / 界面 / OTA / 串口烧录）</title>",
@@ -731,7 +1560,7 @@ def main() -> None:
 
     # ---------- 8. 设备名归一（旧前缀由字符码拼出，产物不出现旧品牌字面量）----------
     rep("\tasync function pickDevice(options) {",
-        "\t// 当前广播名格式（pt-5）：PICKT + MAC 后 3 字节（6 位十六进制），例 PICKT030201。\n"
+        "\t// 当前广播名格式：PICKT + MAC 后 3 字节（6 位十六进制），例 PICKT030201。\n"
         "\t// 旧品牌广播名前缀用字符码拼出（产物里不出现旧品牌字面量）。\n"
         "\t// 旧广播名会被 Chrome / Windows 缓存（旧品牌前缀 + xxxxxx、上一版 picktime 固件 PICKTIME_xxxxxx），\n"
         "\t// navigator.bluetooth.getDevices() 仍返回旧 name；日志与本地记录统一归一为 PICKTxxxxxx（后缀不变）。\n"
@@ -959,7 +1788,7 @@ def main() -> None:
         "\t\t\t\tlet st = null;\n"
         "\t\t\t\ttry { st = await readStatusOnce(8000, true); } catch (e) { st = null; }\n"
         "\t\t\t\tif (!st || typeof st.picReady === 'undefined') {\n"
-        "\t\t\t\t\taddLog('读不到 0x0B 状态（pic_ready 未知）：按普通切页处理；若屏幕出现固件内置交流群页，请到「图片与画布」点「一键写入默认图」覆盖', 'warn', 'img');\n"
+        "\t\t\t\t\taddLog('读不到 0x0B 状态（pic_ready 未知）：按普通切页处理；若屏幕出现固件内置交流群页，请到「自定义传图」点「一键写入默认图」覆盖', 'warn', 'img');\n"
         "\t\t\t\t\treturn false;\n"
         "\t\t\t\t}\n"
         "\t\t\t\tif (st.picReady === 1) {\n"
@@ -972,7 +1801,7 @@ def main() -> None:
         "\t\t\t\tlet st2 = null;\n"
         "\t\t\t\ttry { st2 = await readStatusOnce(8000, true); } catch (e) { st2 = null; }\n"
         "\t\t\t\tif (st2 && st2.picReady === 0) {\n"
-        "\t\t\t\t\taddLog('品牌默认图写入后 pic_ready 仍为 0（传图未完成），已放弃切页以免显示固件内置交流群页；请检查连接后在「图片与画布」重新「一键写入默认图」', 'err', 'img');\n"
+        "\t\t\t\t\taddLog('品牌默认图写入后 pic_ready 仍为 0（传图未完成），已放弃切页以免显示固件内置交流群页；请检查连接后在「自定义传图」重新「一键写入默认图」', 'err', 'img');\n"
         "\t\t\t\t\treturn 'abort';\n"
         "\t\t\t\t}\n"
         "\t\t\t\tif (st2 && st2.scene === 5) {\n"
@@ -1006,7 +1835,7 @@ def main() -> None:
         "\t\t\t\tlet r = false;\n"
         "\t\t\t\ttry { r = await ptEnsureScene5(); }\n"
         "\t\t\t\tcatch (e) {\n"
-        "\t\t\t\t\taddLog(`图片页自动写入品牌默认图失败：${(e && e.message) || e}；已中止切页（避免显示固件内置交流群页）。可到「图片与画布」点「一键写入默认图」重试`, 'err', 'img');\n"
+        "\t\t\t\t\taddLog(`图片页自动写入品牌默认图失败：${(e && e.message) || e}；已中止切页（避免显示固件内置交流群页）。可到「自定义传图」点「一键写入默认图」重试`, 'err', 'img');\n"
         "\t\t\t\t\treturn;\n"
         "\t\t\t\t}\n"
         "\t\t\t\tif (r === 'busy' || r === 'done' || r === 'abort') return;\n"
@@ -1039,6 +1868,52 @@ def main() -> None:
     # 14.5 独立 <script> 插在 </body> 前（与串口烧录页同样的独立脚本块，不动 main-script）
     rep("\t</script>\n</body>", "\t</script>\n" + TXT_JS + "</body>", 1)
 
+    # ---------- 15. 自定义传图（pt-6）：移植 2.13 控制台 build35「自定义图片上传」，适配 400×300 ----------
+    # 15.1 自定义传图样式（追加在 </style> 前）
+    rep("\t</style>", PT6_CSS + "\t</style>", 1)
+    # 15.2 页面标题 / 导航 / 日志筛选与标签 / 文字模式说明里的「传图」统一改名「自定义传图」
+    rep("<title>picktime 4.2 三色屏控制台（传图 / 对时 / 界面 / OTA / 串口烧录）</title>",
+        "<title>picktime 4.2 三色屏控制台（自定义传图 / 对时 / 界面 / OTA / 串口烧录）</title>", 1)
+    rep("<span><b>传图</b><i>图片 / 画布 / 刷新</i></span>",
+        "<span><b>自定义传图</b><i>裁切 / 旋转 / 缩放 / 抖动</i></span>", 1)
+    rep("<button class=\"chip\" data-filter=\"img\" onclick=\"setLogFilter('img')\">传图</button>",
+        "<button class=\"chip\" data-filter=\"img\" onclick=\"setLogFilter('img')\">自定义传图</button>", 1)
+    rep("\t\tconst TAG_NAME = { img: '传图', tt: '课程', evt: '节日', time: '对时', ota: 'OTA', flash: '烧录', conn: '连接', sys: '系统' };",
+        "\t\tconst TAG_NAME = { img: '自定义传图', tt: '课程', evt: '节日', time: '对时', ota: 'OTA', flash: '烧录', conn: '连接', sys: '系统' };", 1)
+    rep("下发内容同样写入「传图」页的画布，那里也能直接「只刷新 0x08」。",
+        "下发内容同样写入「自定义传图」页的画布，那里也能直接「只刷新 0x08」。", 1)
+    # 15.3 新图片面板：整段替换模板的「传图」面板为「自定义传图」统一工作区
+    #      （选图 / 默认品牌图 / 构图 / 算法 / 800×600 舞台 + 400×300 三色预览 / 微调 / 保存 PNG / 下发与刷新）
+    rep_block("\t\t<!-- ---------- 传图 ---------- -->", "\t\t</section>", PT6_IMG_PANEL, "传图面板")
+    # 15.4 抖动算法（黑白红·纯色吸附 + 超采样边缘平滑），移植自 2.13 js/dithering.js，注入早期 dither 脚本
+    rep("\t</script>\n<script>\n\nfunction hexToBytes(hex) {",
+        PT6_DITHER_JS + "\t</script>\n<script>\n\nfunction hexToBytes(hex) {", 1)
+    # 15.5 统一管线（裁切构图 → 抖动算法 → #canvas）：替换 convert_dithering / reload_dither / clear_canvas
+    rep_block("\t\tfunction convert_dithering() {",
+              "\t\t\t\taddLog('画布已清空', 'ok', 'img');\n\t\t\t}\n\t\t}",
+              PT6_WORK_JS.strip("\n"), "图片取模管线")
+    # 15.6 选图入口：update_image 改为载入裁切源图并重置构图
+    rep_block("\t\tfunction update_image() {",
+              "\t\t\timg.src = URL.createObjectURL(file);\n\t\t}",
+              PT6_UPDATE_JS.strip("\n"), "update_image")
+    # 15.7 画笔 / 输入文字微调（替换 setupDrawing，加裁切舞台拖动与三色吸附）
+    rep_block("\t\tfunction setupDrawing() {",
+              "\t\t\t\tctx.fill();\n\t\t\t}\n\t\t}",
+              PT6_DRAW_JS.strip("\n"), "setupDrawing")
+    # 15.8 品牌默认图：不是裁切源图 → 清掉裁切源，并保证抖动算法为三色模式（bwr_solid）
+    rep("\t\t\t\t// 图本身就是严格三色，不需要抖动（跳过 convert_dithering，避免黑白模式吃掉红色）\n"
+        "\t\t\t\tconst sel = document.getElementById('dithering');\n"
+        "\t\t\t\tif (sel && sel.value.indexOf('bwr') !== 0) sel.value = 'bwr_Atkinson';\n",
+        "\t\t\t\t// 图本身就是严格三色，不需要抖动（跳过 convert_dithering，避免黑白模式吃掉红色）\n"
+        "\t\t\t\t// pt-6：品牌默认图不是裁切源图，清掉裁切源（否则之后调缩放 / 算法会把默认图覆盖）\n"
+        "\t\t\t\tif (typeof pt6ClearSource === 'function') pt6ClearSource();\n"
+        "\t\t\t\tconst sel = document.getElementById('dithering');\n"
+        "\t\t\t\tif (sel && sel.value.indexOf('bwr') !== 0) sel.value = 'bwr_solid';\n", 1)
+    # 15.9 画布快照 / 还原：连同裁切构图状态一起保存与还原（pt-4 场景 5 自动写默认图时用）
+    rep_block("\t\tfunction ptCanvasSnapshot() {",
+              "\t\t\t\t\timg.src = snap.url;\n\t\t\t\t});\n\t\t\t} catch (e) { /* 还原失败不影响设备 */ }\n\t\t}",
+              PT6_SNAPSHOT_JS.strip("\n"), "画布快照/还原")
+
     # ---------- 13. 残留检查 ----------
     must_have = [BAIDU_ID, "PICKT030201", "PICKT070208", "namePrefix: 'PICKT'", "广播名 = PICKT + 地址后 3 字节",
                  "OLD_PICKTIME_PREFIX", "picktime 4.2", "window.PT", "pt420.", FW_PATH, FW_NAME,
@@ -1047,12 +1922,21 @@ def main() -> None:
                  "PT_DEFAULT_IMG", "pt-name-alert", "A4:C1:38:03:02:01", "图片 / 品牌",
                  "ptTxtDraw", "ptTxtSend", "ptTxtEnsureScene", "ptTxtSavePng", "PT_TXT_TPL",
                  'data-panel="text"', "ptTxt_preview", "fonts/bzwenkai.woff2", "价签卡",
-                 "picktime-text-400x300-"]
+                 "picktime-text-400x300-",
+                 # pt-6 自定义传图
+                 "pt-6 · 2026-12-26", "自定义传图", "自定义图片上传", "裁切 · 旋转 · 缩放 · 抖动算法",
+                 "pt6Dither", "pt6CropDrawTo", "pt6Snap", "pt6DrawText", "pt6SavePng", "pt6Upload",
+                 "pt6ClearSource", "pt6ApplyCropState", "pt6CropRotate", "pt6CropCenter", "pt6CropZoom",
+                 "ditheringCanvasSolid", "ditheringCanvasSolidAA", "drawFitted", "bwr_solid", "solid_ss",
+                 "crop_stage_canvas", "crop_zoom", "crop_fit", "edit-font", "update-text", "canvas-mode",
+                 "picktime-image-400x300-", "黑白红·纯色吸附", "超采样"]
     for s in must_have:
         if s not in text:
             die(f"产物缺少必需内容：{s}")
     banned = ["WZBZ", "BLOZI", OLD_BAIDU_ID, "adsbygoogle", "ca-pub", "wzfmw42", "tlsr8359.html", "ble420_tab",
-              "交流群二维码；传图", "B32_", "view-text", "250×122", "BZLocal_", "b32Text"]
+              "交流群二维码；传图", "B32_", "view-text", "250×122", "BZLocal_", "b32Text",
+              # pt-6：壁纸库未移植（不得带入 2.13 的 presets / build33 相关标识）
+              "b33_", "preset_preview", "image-pre-preset"]
     for s in banned:
         if s == "ble420_tab":
             n = text.count(s)
@@ -1072,7 +1956,7 @@ def main() -> None:
     out = text.replace("\n", "\r\n").encode("utf-8")
     DST.write_bytes(out)
 
-    print("[OK] 已生成 picktime 控制台（pt-5）")
+    print("[OK] 已生成 picktime 控制台（pt-6）")
     print(f"  输出 : {DST}")
     print(f"  大小 : {len(out)} 字节（原版 {len(raw)} 字节）")
     print(f"  行数 : {text.count(chr(10)) + 1}")
@@ -1084,6 +1968,7 @@ def main() -> None:
     print("  场景 5 守护 : 点「5 图片 / 品牌」先读 0x0B：pic_ready=1 直接切页；pic_ready=0 自动写入 PICKTIME 品牌默认图后再停在场景 5（不再出现固件内置交流群页）")
     print(f"  文字模式 : 6 版式（公告卡 / 文字卡 / 价签卡 / 金句横排 / 竖排古籍 / 大字单句）· {len(FONT_FILES)} 款字体 + 系统兜底（fonts/ {font_bytes} B）· 本地导入 · 保存 PNG · 场景 5 检查 · 草稿")
     print(f"  内置镜像 : {FW_PATH}")
+    print("  自定义传图 : 导航/页面「传图」→「自定义传图」；2.13 build35 统一工作区移植到 400×300：裁切（铺满裁剪/完整显示留白/拉伸填满）· 旋转 90° · 缩放 10~300% · 拖动定位 · 居中重置 · 抖动算法（bwr_solid 纯色吸附 / bwr_floydsteinberg / bwr_Atkinson / bayer / none / Atkinson / floydsteinberg）· 阈值 · 边缘平滑 2×/3×/4× · 画笔/输入文字微调吸附三色 · 保存 PNG · 场景 5 检查后 sendimg()；2.13 壁纸库未移植")
 
 
 if __name__ == "__main__":

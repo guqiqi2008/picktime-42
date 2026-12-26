@@ -23,7 +23,7 @@
 ```
 picktime-42/（仓库根 = 站点根）
 ├─ index.html                      介绍 / 下载页（自包含，无外部 CSS/JS）
-├─ picktime-4.2.html               picktime 控制台（单文件，脚本全部内联；pt-5 · 2026-12-26）
+├─ picktime-4.2.html               picktime 控制台（单文件，脚本全部内联；pt-6 · 2026-12-26）
 ├─ assets/
 │  └─ picktime-default-400x300.png 图片页默认品牌图（400×300 严格三色，已内嵌进控制台）
 ├─ fonts/                          文字模式用的 7 款字体（GB2312 一级 3903 字子集，woff2，共 5,760,516 B）
@@ -40,7 +40,7 @@ picktime-42/（仓库根 = 站点根）
 │  └─ manifest.json                镜像校验值 / 补丁清单
 └─ build/
    ├─ build_firmware.py            固件品牌化构建脚本（可重复执行）
-   ├─ build_console.py             控制台构建脚本（品牌化 + 设备名归一 + 默认品牌图 + 文字模式，可重复执行）
+   ├─ build_console.py             控制台构建脚本（品牌化 + 设备名归一 + 默认品牌图 + 文字模式 + 自定义传图，可重复执行）
    ├─ build_default_image.py       默认品牌图生成脚本（PIL + qrcode，输出 assets/…png）
    └─ reference/                   原版只读参考（构建输入）
       ├─ WZBZ_v1.1.0.bin
@@ -88,7 +88,7 @@ python build_firmware.py --date "Dec 24 2026" # 指定构建日期（必须 11 �
 
 ## 二、控制台 `picktime-4.2.html`
 
-来自原版单文件控制台 `tlsr8359.html`（247046 B / 5645 行），当前构建 `pt-5 · 2026-12-26` 为 299894 B / 6479 行；所有 JS 已通过 `node --check` 语法校验。协议、GATT UUID、命令解析与下发逻辑均未改。
+来自原版单文件控制台 `tlsr8359.html`（247046 B / 5645 行），当前构建 `pt-6 · 2026-12-26` 为 334020 B / 7087 行；所有 JS 已通过 `node --check` 语法校验。协议、GATT UUID、命令解析与下发逻辑均未改。
 
 改动清单：
 
@@ -97,7 +97,7 @@ python build_firmware.py --date "Dec 24 2026" # 指定构建日期（必须 11 �
 | 页面标题 | `TLSR8359 三色屏控制台（…）` | `picktime 4.2 三色屏控制台（…）` |
 | 顶栏 Logo | `B4` | `PT` |
 | 顶栏主标题 | `BLOZI 4.2` | `picktime 4.2` |
-| 顶栏版本戳 | `v7 · 2026-12-06` | `pt-5 · 2026-12-26` |
+| 顶栏版本戳 | `v7 · 2026-12-06` | `pt-6 · 2026-12-26` |
 | 返回链接 | `wzfmw42.html` | `index.html` |
 | 全局对象 | `window.BLZ` | `window.PT`（页面内全部引用同步） |
 | 本地存储命名空间 | `blz420.*`、`ble420_tab` | `pt420.*`、`pt420_tab`；**读取时自动兜底旧键**，写入走新键（旧课表 / 自定义节日 / 校准记录 / 上次设备 / 上次场景不丢） |
@@ -110,10 +110,11 @@ python build_firmware.py --date "Dec 24 2026" # 指定构建日期（必须 11 �
 | 设备名归一（pt-2） | 直接显示浏览器返回的 `bleDevice.name` | 若系统/浏览器缓存了旧广播名（旧品牌前缀或上一版 `PICKTIME_` 前缀），日志与本地存储统一归一到 `PICKT`（格式 `PICKTxxxxxx`，后缀不变；旧品牌前缀用 `String.fromCharCode(87,90,66,90)` 匹配，产物无旧品牌字面量），并注明「浏览器/系统缓存了旧广播名」 |
 | 唯一名称（pt-2） | 无 | 连上 `PICKT030201`/`020301`（出厂默认地址；兼容旧 `PICKTIME_030201`/`020301`）时页面顶部弹出横幅；MAC 卡片新增「随机唯一」（生成 6 字节回文地址 `[n0,n1,n2,n2,n1,n0]`，`n0` 置本地管理单播 bit0=0/bit1=1 → `0xE5` 写 `0x76000`）与「一键生成唯一名称（写入 MAC 并重启）」；「填入出厂默认」更正为 `A4:C1:38:03:02:01`（= 实际出厂默认，广播名 `PICKT030201`） |
 | 图片页默认图（pt-2） | 默认交流群二维码 | 场景 5 更名为「图片 / 品牌」；图片页内嵌 `assets/picktime-default-400x300.png`（PICKTIME / 拾光签 + 主口号「拾一页光，写自己的字」+ 控制台二维码 → `https://pt42.picktime.cc.cd/`），提供「载入默认品牌图」「一键写入默认图」（`data-conn` 连接后可用）。注意：固件只在 `epd_buffer` 还留着主机位图（`pic_ready=1`）时显示主机图，否则画它内置的交流群页；这一点由 pt-4 的进入守护处理，见下 |
-| 文字模式（pt-3） | 无 | 左侧新增「文字模式」页签（位于「传图」之后，「屏幕内容」分组）：标题 / 正文 / 底文三段文字 + 6 种版式 + 7 款内置字体（另有系统字体兜底）+ 本地字体导入 + 三色画布预览（400×300）+ 一键下发（复用既有 `sendimg()` 0x05/0x24/0x26/0x08 流式传图）+ 保存 PNG + 草稿自动保存；下发前先读 `0x0B` 确认屏幕在场景 5，不在则弹确认框并自动 `setScene(5)` |
+| 文字模式（pt-3） | 无 | 左侧新增「文字模式」页签（位于「自定义传图」之后，「屏幕内容」分组）：标题 / 正文 / 底文三段文字 + 6 种版式 + 7 款内置字体（另有系统字体兜底）+ 本地字体导入 + 三色画布预览（400×300）+ 一键下发（复用既有 `sendimg()` 0x05/0x24/0x26/0x08 流式传图）+ 保存 PNG + 草稿自动保存；下发前先读 `0x0B` 确认屏幕在场景 5，不在则弹确认框并自动 `setScene(5)` |
 
 | 场景 5 进入守护（pt-4） | `setScene(5)` 只发 `0xE1 05` | 进入 5 前先读 `0x0B`：`pic_ready=1` 直接切页（保留上次的图）；`pic_ready=0` 自动写入 PICKTIME 品牌默认图并停在 5（不再显示固件内置交流群页）；写入后画布原样还原；防连点；文字模式切页走 `setSceneDirect(5)` 不写默认图 |
 | 命名规则（pt-5） | 广播名 = 旧品牌前缀 + 地址后 3 字节；扫描只认 `namePrefix: 'PICKTIME_'`（实机广播 `PICKT030201` 时列表为空） | 统一为 **`PICKT` + 6 位十六进制（无下划线）**：扫描过滤 `namePrefix: 'PICKT'`（同时命中 `PICKT030201` 与旧固件 `PICKTIME_030201`）；`macParse`/`macPreview`/改名确认/日志/默认名检测/横幅/设备名归一全部按 `PICKTxxxxxx`；`ptNameSuffix` 正则 `/^(?:PICKTIME_\|PICKT)([0-9A-Fa-f]{6})$/` 兼容新旧两种前缀 |
+| 自定义传图（pt-6） | 「传图」页：选图 → 抖动算法（黑白模式为主）→ 手绘画笔 → `sendimg()` | 「传图」改名「**自定义传图**」（导航 / 页面标题 / 日志筛选 / 日志标签同步），移植 2.13 控制台 build35「自定义图片上传」统一工作区到 400×300：选图 → 裁切（cover 铺满裁剪 / contain 完整显示留白 / stretch 拉伸填满）· 旋转 90° · 缩放 10~300% · 舞台拖动定位 · 居中重置 → 抖动算法（`bwr_solid` 黑白红·纯色吸附 / `bwr_floydsteinberg` / `bwr_Atkinson` / 二值化 / Bayer / Floyd-Steinberg / Atkinson）→ 边缘平滑（`bwr_solid` 专属 4×/3×/2× 超采样区域抗锯齿）→ 右侧 400×300 三色预览上画笔 / 输入文字微调并吸附三色 → 保存 PNG / 场景 5 检查后 `sendimg()`；2.13 壁纸库（build33 / 预设）未移植 |
 
 ### 文字模式（pt-3 · 2026-12-26）
 
@@ -154,7 +155,7 @@ python build_firmware.py --date "Dec 24 2026" # 指定构建日期（必须 11 �
 2. 读 `0x0B` 状态：若 `scene == 5`（图片 / 品牌）直接下发；否则弹确认框说明「当前在 X 页，需要先切到场景 5（整刷约 20 秒）」——确认则 `setScene(5)`（等待重绘完成）后继续，取消则中止并记日志「已取消下发：场景检查未通过」。刚读不到状态时也会询问，不会盲目切页。
 3. 走既有 `sendimg()`：`0x05` → 黑面 `0x24` 流式 → 有红像素时 `0x0F` + 红面 `0x26` 流式，无红则 `0x0A [0x26,0xFF]` 清红面 → `0x08` 启动刷新 → 等刷新结束。
 
-**保存 PNG**：预览下方「保存 PNG」导出 `picktime-text-400x300-<时间戳>.png`（三色位图，可直接当普通图片再走「传图」页下发）。
+**保存 PNG**：预览下方「保存 PNG」导出 `picktime-text-400x300-<时间戳>.png`（三色位图，可直接当普通图片再走「自定义传图」页下发）。
 
 **草稿**：版式 / 标题 / 正文 / 底文与三段样式改动后 60 ms 防抖自动存 `localStorage['pt420.textDraft']`（命名空间同控制台其余设置），刷新页面自动还原；「恢复默认示例」会重置回 `notice` 版式与示例文案。
 
@@ -166,7 +167,7 @@ python build_default_image.py    # 可选：重新生成 assets/picktime-default
 python build_console.py          # 读取默认图并内嵌为 base64 data URI
 ```
 
-`build_console.py` 逐条校验替换命中次数，并在结束时做残留扫描（`WZBZ`、`BLOZI`、旧百度 ID、AdSense、`wzfmw42`、`tlsr8359.html`、旧 tab 键只允许出现在兜底读取处），还会检查 `ptFixName` / `ptCheckDefaultName` / `macRandomBytes` / `ptSendDefaultImg` / `PT_DEFAULT_IMG` 等 pt-2 标记、`PICKT030201` / `PICKT070208` / `namePrefix: 'PICKT'` / `OLD_PICKTIME_PREFIX` 等 pt-5 命名规则标记、`ptEnsureScene5` / `ptAutoSendDefaultImg` / `ptScene5Busy` / `setSceneDirect` 等 pt-4 场景 5 守护标记，以及 `ptTxtDraw` / `ptTxtSend` / `ptTxtEnsureScene` / `ptTxtSavePng` / `PT_TXT_TPL` / `data-panel="text"` 等 pt-3 文字模式标记；构建前会检查 `fonts/` 下 7 个 woff2 是否齐全（缺一直接失败）。产物中不允许出现 2.13 口径的 `B32_` / `view-text` / `250×122` 等字样。换行统一保持 CRLF。
+`build_console.py` 逐条校验替换命中次数，并在结束时做残留扫描（`WZBZ`、`BLOZI`、旧百度 ID、AdSense、`wzfmw42`、`tlsr8359.html`、旧 tab 键只允许出现在兜底读取处），还会检查 `ptFixName` / `ptCheckDefaultName` / `macRandomBytes` / `ptSendDefaultImg` / `PT_DEFAULT_IMG` 等 pt-2 标记、`PICKT030201` / `PICKT070208` / `namePrefix: 'PICKT'` / `OLD_PICKTIME_PREFIX` 等 pt-5 命名规则标记、`ptEnsureScene5` / `ptAutoSendDefaultImg` / `ptScene5Busy` / `setSceneDirect` 等 pt-4 场景 5 守护标记，以及 `ptTxtDraw` / `ptTxtSend` / `ptTxtEnsureScene` / `ptTxtSavePng` / `PT_TXT_TPL` / `data-panel="text"` 等 pt-3 文字模式标记，`pt6Dither` / `pt6CropDrawTo` / `pt6Snap` / `pt6DrawText` / `pt6SavePng` / `pt6Upload` / `pt6ClearSource` / `pt6ApplyCropState` / `pt6CropRotate` / `pt6CropCenter` / `pt6CropZoom` / `ditheringCanvasSolid` / `ditheringCanvasSolidAA` / `drawFitted` / `bwr_solid` / `solid_ss` / `crop_stage_canvas` / `crop_zoom` / `crop_fit` / `edit-font` / `update-text` / `canvas-mode` / `picktime-image-400x300-` / `黑白红·纯色吸附` / `超采样` / `自定义传图` / `自定义图片上传` 等 pt-6 自定义传图标记；构建前会检查 `fonts/` 下 7 个 woff2 是否齐全（缺一直接失败）。产物中不允许出现 2.13 口径的 `B32_` / `view-text` / `250×122` 等字样，以及未移植壁纸库的 `b33_` / `preset_preview` / `image-pre-preset`。换行统一保持 CRLF。
 
 ### pt-2 解决的三个实机问题（2026-12-25 OTA 实测反馈）
 
@@ -181,7 +182,7 @@ python build_console.py          # 读取默认图并内嵌为 base64 data URI
 - 为不依赖「固件落 flash 是原序还是逆序」这一细节，「随机唯一」发的是一条回文地址 `[n0,n1,n2,n2,n1,n0]`（三个随机字节，`n0` 为本地管理单播）：两种落盘顺序下 flash 前 3 字节都是 `n0 n1 n2`，名称恒为 `PICKTn2n1n0`，与预览一致且不可复现默认值。
 
 **3. 「图片 / 加群」页的交流群二维码换成 picktime 品牌**
-- 操作：连上设备 → 「传图」页 → 点「一键写入默认图」（或「载入默认品牌图」后点「立即传图（流式）」）→ 刷新约 15~40 秒 → 设备图片页即显示 `PICKTIME / 拾光签` 品牌页。
+- 操作：连上设备 → 「自定义传图」页 → 点「一键写入默认图」（或「载入默认品牌图」后点「立即传图（流式）」）→ 刷新约 15~40 秒 → 设备图片页即显示 `PICKTIME / 拾光签` 品牌页。
 - ⚠ **pt-2 时的判断有误，pt-4 已纠正**：pt-2 曾认为「固件里没有整屏二维码位图、图片内容常驻 flash」，实机反馈「点 5 还是出现旧加群页」后重新反汇编确认——
   - 固件**确实内置了整页交流群二维码画面**：`0x20818` 是 QR 矩阵数据、`0x19750` 是 `WECHAT` 文字、`0xba70` 是绘制回调（0xeac8 表项里的 `0xba71` 函数指针），在 `pic_ready=0` 时由固件自己画出来；
   - `pic_ready` 不是 flash 常驻标记，而是「`epd_buffer` 里当前是主机位图」的**易失**标记：切到别的场景 / 重启后缓冲区被重绘，标记归零，再切到 5 又会画出内置页。
@@ -203,7 +204,31 @@ python build_console.py          # 读取默认图并内嵌为 base64 data URI
 
 说明：
 - **固件侧本轮未改**：`firmware/picktime-42-v1.1.0.bin`（pt-1）内的广播名格式串仍是 `PICKTIME_%02X%02X%02X`；由于筛选前缀取 `PICKT` 是前缀匹配，新格式 `PICKT030201` 与旧镜像的 `PICKTIME_030201` 都能被扫到。若以后要重建固件把广播名真正改成 `PICKT` 格式，控制台无需再改。
-- pt-5 测试：`pt5_headless.py`（无头 Chrome，桩 BLE）47 项全过——pt-5 命名/筛选 17 项（`scanOptions` 过滤 `PICKT`、勾「全部」不过滤、复选框提示、`macParse`/`macPreview`/`macFillDefault`/`macRandom`、`ptNameSuffix`/`ptIsDefaultName`/`ptCheckDefaultName` 新旧前缀兼容、`ptFixName` 归一、`PT.fixName` 导出）+ pt-4 场景 5 守护 30 项回归；文字模式回归 `pt5_reg_text.py` 72 项全过；9 个内联脚本 `node --check` 全过。
+- pt-5 测试：`pt5_headless.py`（无头 Chrome，桩 BLE）47 项全过——pt-5 命名/筛选 17 项（`scanOptions` 过滤 `PICKT`、勾「全部」不过滤、复选框提示、`macParse`/`macPreview`/`macFillDefault`/`macRandom`、`ptNameSuffix`/`ptIsDefaultName`/`ptCheckDefaultName` 新旧前缀兼容、`ptFixName` 归一、`PT.fixName` 导出）+ pt-4 场景 5 守护 30 项回归；文字模式回归 `pt5_reg_text.py` 72 项全过；9 个内联脚本 `node --check` 全过。（pt-6 起合并回归脚本为 `pt6_reg_headless.py` 47 项 + `pt6_reg_text.py` 72 项。）
+
+### 自定义传图（pt-6 · 2026-12-26）
+
+**需求**：把 2.13 控制台的「自定义图片上传」（build35）移植到 4.2 控制台，现有「传图」改名「**自定义传图**」；裁切 · 旋转 · 缩放 · 抖动算法等功能全部带过来；2.13 图片模式中的在线壁纸库（build33 / presets / 配色预设）**暂不移植**。
+
+| 项 | 2.13 控制台（build35） | 4.2 移植（pt-6） |
+|---|---|---|
+| 页面 / 导航 | 「传图」 | 「自定义传图」：导航副标「裁切 / 旋转 / 缩放 / 抖动」；`<title>` / 页面 h1 / 卡片「自定义图片上传」/ 日志筛选 chip / `TAG_NAME.img` / 文字模式说明中的「传图」全部同步改名 |
+| 画布与舞台 | 250×122 窄屏 | **400×300**；左侧裁切舞台 800×600（= 2× 放大预览），坐标与拖动换算始终按 400×300 目标像素 |
+| 选图 | 文件选择 → 统一工作区 | 同：`#image_file` → `pt6CropLoad()`；大图先按最长边 ≤ 1600×1200 降采样（保持比例）再进入工作区；成功 / 解码失败都记日志（「图片已加载并取模：文件名」） |
+| 裁切 · 旋转 · 缩放 | 舞台拖动 + 适配 + 缩放 + 旋转 | `pt6CropDrawTo()` 统一构图：适配 **cover 铺满裁剪（推荐）/ contain 完整显示留白 / stretch 拉伸填满**；缩放滑块 10~300%（`#crop_zoom`，拖动只重画舞台、`requestAnimationFrame` 合并重算三色预览）；**旋转 90°**（`pt6CropRotate()`，奇数次旋转交换宽高）；舞台拖动（按 CSS 实际宽度换算到 400×300 像素）；**居中重置**（`pt6CropCenter()`，pan=0 / zoom=1 / 滑块 100%）；反复调整不破坏源图 |
+| 抖动算法 | 黑白红多色 3 种 + 黑白 4 种 | 完全保留 7 项：`bwr_solid`（**黑白红·纯色吸附**，默认，不出黑点）、`bwr_floydsteinberg`、`bwr_Atkinson`；`none`（二值化）、`bayer`、`floydsteinberg`、`Atkinson`。`ditheringCanvasSolid` / `ditheringCanvasByPalette` 自 2.13 `js/dithering.js` 原样移植 |
+| 纯色吸附 | 偏红 → 纯红、其余按亮度归黑白 | 同公式：`isRed = (r>70) && (r - max(g,b) > 90)` → 纯红；否则 `lum = 0.299r+0.587g+0.114b ≥ 阈值` 白 / 黑。阈值 `#threshold` 默认 125（输入 120ms 防抖 `pt6DitherSoon()`，`change` 立即重算） |
+| 边缘平滑（超采样） | `js/dithering.js` 的 `ditheringCanvasSolidAA` | 同函数移植：**仅对 `bwr_solid` 生效**，可选 4× / 3× / 2× / 1 关（默认关）。在 ss 倍高分画布上按同一构图重绘源图 → 每目标像素统计红色覆盖率 `cov` 与平均亮度 `lum`（红子像素按白计）→ `cov` 做 3×3 均值平滑 → ≥0.5 记为红 → 孤立红点清理 / 四邻全红补洞 → 非红区按 `lum ≥ 阈值` 归黑 / 白；输出严格只有黑 / 白 / 纯红 |
+| 微调（吸附三色） | 画笔 / 输入文字 + `b35Snap` | 在右侧 400×300 三色预览上直接操作：**画笔**（大小 1~20，颜色 黑 / 红 / 白擦除，圆头线段）、**输入文字**（点画面弹出文本框 → 输入 → 「保存文本框」；字体 6 款：微软雅黑 / 黑体（默认）/ 仿宋 / 宋体 / 楷体_GB2312 / 华文行楷；字号与画笔大小同口径 = size×10 px；颜色同画笔）；每次落笔 / 写完调用 `pt6Snap()` 把抗锯齿杂色按到黑 / 白 / 纯红三色最近距离吸附，保证下发位图严格三色 |
+| 无裁切源图时 | 壁纸库预设 | 不移植壁纸库。没有裁切源图时（品牌默认图 / 文字模式写入的图 / 手绘）：切算法、`reload_dither()`「重新取模」直接对当前 `#canvas` 取模；「载入默认品牌图」会释放裁切源（`pt6ClearSource()`），若当前是黑白算法自动切回 `bwr_solid` 以保留三色 |
+| 清空画布 | 清空 | `clear_canvas()`：确认 → 填白 → 同时释放裁切源图（避免之后再调缩放 / 算法把旧图画回来），日志「画布已清空（裁切源图已释放）」 |
+| 保存 PNG | 保存 PNG | 「保存 PNG」→ `canvas.toBlob` 下载 `picktime-image-400x300-<时间戳>.png`（浏览器端，不需要连接设备） |
+| 下发 | 传图 | 「立即传图（流式）」`pt6Upload()`：未连接提示「请先连接设备」；先读 `0x0B`（`readStatusOnce(8000, true)`，读不到回退 `lastStatus`）→ 不在场景 5 弹 confirm（写明当前页名 / 切页整刷约 20 秒 / 传图刷新约 15~40 秒）→ 确认后 `setSceneDirect(5)`（只切页，**不触发品牌默认图**）→ 既有 `sendimg()`（`0x05 → 0x24 → 0x26/0x0A → 0x08`）；取消则中止并记日志 |
+| 快照 / 还原 | — | `ptCanvasSnapshot()` 由 pt-4 的 `{url, dither}` 扩为 `{url, dither, crop:{img,name,zoom,panX,panY,rot,fit,ss}}`；`ptRestoreCanvas()` 还原像素 + 算法下拉 + 裁切构图（源图 / 缩放 / 偏移 / 旋转 / 适配 / 超采样 / 舞台重画）。场景 5 `pic_ready=0` 自动写品牌默认图后用户编辑现场不丢，继续「重新取模」能与快照前逐像素一致 |
+| 未移植 | — | 2.13 的在线壁纸库（build33 的 `#b33_card` 预制图片库 / 配色预设 / SVG 预设）；构建脚本把 `b33_`、`preset_preview`、`image-pre-preset` 列为禁用残留串，并在说明里注明「壁纸库暂不移植」 |
+| 固件 / 协议 | — | 零改动：仍走既有 `sendimg()` 流式传图与 `setSceneDirect(5)` 切页，不新增命令 |
+
+pt-6 测试：`pt6_headless.py`（无头 Chrome，桩 BLE）**98 项全过**——静态改名 / 默认值 17 项、抖动单元（`ditheringCanvasSolid` 纯色吸附与阈值、`ditheringCanvasSolidAA` ss=2/3/4 严格三色 + 孤立红点清理、`drawFitted`）5 项、选图 / 空状态 8 项、适配方式 3 项、缩放 / 旋转 90°（像素定位：红区从上下各半转为全在上半）/ 舞台拖动 / 居中重置 10 项、7 种算法严格三色与两两不同 / 阈值防抖 / 超采样 ss=2/4 / 超采样仅对 `bwr_solid` 生效 9 项、无源图（品牌默认图载入清源 + 自动切 `bwr_solid` + 无源取模 + `reload_dither`）7 项、画笔 / 输入文字微调吸附三色 9 项、画布快照与场景 5 自动写默认图后还原（含裁切构图与舞台、可继续取模）9 项、清空画布 6 项、保存 PNG 3 项、统一下发（未连接 / 已在场景 5 / 非场景 5 确认与取消 / 读状态失败回退 `lastStatus`）11 项、全程无 JS 错误 1 项。回归：`pt6_reg_headless.py`（pt-5 命名规则 + 场景 5 守护）47 项、`pt6_reg_text.py`（文字模式 6 版式 / 7 字体 / 场景检查 / 草稿 / PNG）72 项全过；9 个内联脚本 `node --check` 全过；产物自检无重复 id、无 `b33_` / `preset_preview` 残留。
 
 ### 场景 5 进入守护（pt-4 · 2026-12-26）
 
@@ -259,7 +284,7 @@ python -m http.server 8080
 
 ## 四、说明与注意
 
-- **版本号为什么仍是 v1.1.0**：二进制里版本号是数值常量，本次只做品牌化，未动版本 / 数值；用广播名前缀与构建日期区分品牌构建。文件命名用 `picktime-42-v1.1.0.bin`，固件构建批次记作 `pt-1`，控制台当前为 `pt-5`（命名规则 `PICKT` + 扫描筛选；pt-2~pt-5 均未改固件，设备端不需要重刷）。
+- **版本号为什么仍是 v1.1.0**：二进制里版本号是数值常量，本次只做品牌化，未动版本 / 数值；用广播名前缀与构建日期区分品牌构建。文件命名用 `picktime-42-v1.1.0.bin`，固件构建批次记作 `pt-1`，控制台当前为 `pt-6`（自定义传图；含 pt-2~pt-6 的品牌 / 命名 / 场景守护 / 文字模式 / 自定义传图，**均未改固件**，设备端不需要重刷）。
 - **文字模式与 2.13 的差别**：2.13 是 250×122 竖窄屏、有竖屏/旋转；4.2 一期只做 400×300 横屏、无旋转。版式几何与字号范围按 4.2 重新定（标题 12–72 / 正文 12–120 / 底文 8–36 px），字体与渲染算法（4× 超采样 → 阈值量化三色）沿用 2.13 口径。文字图下发走的是既有场景 5 传图通道，不改固件、不改协议。
 - **出厂默认名称**：未单独写 MAC 的设备广播名都是出厂默认模板导出的（`PICKT030201` 等，旧镜像为 `PICKTIME_030201`），多台同名是固件原有行为而非 OTA 引入；用控制台「随机唯一」逐台写入唯一 MAC 即可。随机地址是本地管理单播（首字节 bit0=0、bit1=1），长度为完整 6 字节，不保留 Telink OUI。
 - **图片页默认图**：由控制台 `data:image/png;base64,…` 内嵌下发（非固件内置；固件内置的是旧的交流群二维码页，只有在 `pic_ready=0` 时才会画出来）。换图只需重跑 `build_default_image.py`（或直接用控制台传自己的图）。主机位图保存在设备帧缓冲里，离开图片页 / 重启后可能丢失，此时点「5 图片 / 品牌」会按 pt-4 逻辑自动重新写入品牌默认图。
