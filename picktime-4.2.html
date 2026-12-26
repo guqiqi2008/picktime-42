@@ -1527,6 +1527,57 @@ const DIAG = (function (layout) {
 			.evt-slots, .scenes { grid-template-columns: 1fr 1fr; }
 			.ph-chips { display: none; }
 		}
+
+		/* ================= 文字模式（pt-3，参考 2.13 控制台） ================= */
+		/* 七款外部字体：GB2312 一级 3903 字子集、自定义族名，@font-face 用相对路径按需加载（选中才下载） */
+		@font-face{font-family:"BZHei";src:url("fonts/bzhei.woff2") format("woff2");font-display:swap;font-weight:400}
+		@font-face{font-family:"BZSong";src:url("fonts/bzsong.woff2") format("woff2");font-display:swap;font-weight:400}
+		@font-face{font-family:"BZHarmony";src:url("fonts/bzharmony.woff2") format("woff2");font-display:swap;font-weight:400}
+		@font-face{font-family:"BZHarmonyB";src:url("fonts/bzharmonyb.woff2") format("woff2");font-display:swap;font-weight:400}
+		@font-face{font-family:"BZMiSans";src:url("fonts/bzmisans.woff2") format("woff2");font-display:swap;font-weight:400}
+		@font-face{font-family:"BZWenKai";src:url("fonts/bzwenkai.woff2") format("woff2");font-display:swap;font-weight:400}
+		@font-face{font-family:"BZSmiley";src:url("fonts/bzsmiley.woff2") format("woff2");font-display:swap;font-weight:400}
+		.pttxt-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0; }
+		.pttxt-row .pttxt-grow { flex: 1 1 220px; }
+		.pttxt-row .pttxt-grow input { flex: 1 1 auto; min-width: 120px; }
+		#ptTxt_body {
+			flex: 1 1 100%; width: 100%; min-height: 68px; resize: vertical;
+			font: inherit; font-size: 13px; line-height: 1.65; color: var(--ink);
+			padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff;
+		}
+		#ptTxt_body:hover { border-color: var(--line-2); }
+		#ptTxt_body:focus { outline: none; border-color: #b9cdf3; box-shadow: 0 0 0 3px #eaf1fd; }
+		.pttxt-seg {
+			flex-wrap: wrap; gap: 8px 14px; align-items: center;
+			padding: 7px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fafbfd;
+		}
+		.pttxt-seg-name { display: inline-block; min-width: 34px; font-size: 12px; font-weight: 700; color: var(--ink-2); }
+		.pttxt-seg label { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--ink-2); }
+		.pttxt-seg select { max-width: 190px; }
+		.pttxt-seg input[type=range] { width: 110px; vertical-align: middle; accent-color: var(--accent); }
+		.pttxt-seg output {
+			display: inline-block; min-width: 24px; text-align: right;
+			font: 12px var(--mono); color: var(--ink-2); font-variant-numeric: tabular-nums;
+		}
+		.pttxt-canvas-wrap {
+			margin-top: 4px; padding: 14px; border-radius: 12px; border: 1px solid var(--line);
+			background: linear-gradient(135deg, #f8fafd, #edf1f7);
+			display: flex; justify-content: center; position: relative;
+		}
+		.pttxt-canvas-wrap::after {
+			content: "400 × 300"; position: absolute; right: 18px; bottom: 12px;
+			font: 10.5px var(--mono); color: #a7b1c2; letter-spacing: .04em;
+		}
+		.pttxt-canvas-wrap canvas {
+			display: block; width: 100%; max-width: 400px; height: auto;
+			border: 1px solid #c8cfdb; border-radius: 6px; background: #fff;
+			image-rendering: pixelated; cursor: default; touch-action: auto;
+			box-shadow: 0 6px 18px -10px rgba(16, 24, 40, .5);
+		}
+		.pttxt-note { margin-top: 10px; font-size: 12px; color: var(--ink-3); line-height: 1.7; }
+		.pttxt-note b { color: var(--ink-2); font-weight: 600; }
+		button.primary-lg.pttxt-send { width: auto; flex: 1 1 240px; padding: 10px 18px; }
+
 	</style>
 <script>
 const bwrPalette = [
@@ -1768,7 +1819,7 @@ function intToHex(intIn, bytes=4) {
 		<div class="logo">PT</div>
 		<div>
 			<h1>picktime 4.2</h1>
-			<p>三色电子纸控制台 · <span id="pagestamp" title="页面版本。如果和设备上刚改的对不上，说明浏览器用的是缓存的旧页面：Ctrl+Shift+R 强制刷新">pt-2 · 2026-12-25</span></p>
+			<p>三色电子纸控制台 · <span id="pagestamp" title="页面版本。如果和设备上刚改的对不上，说明浏览器用的是缓存的旧页面：Ctrl+Shift+R 强制刷新">pt-3 · 2026-12-26</span></p>
 		</div>
 	</div>
 	<div class="tb-conn">
@@ -1811,6 +1862,12 @@ function intToHex(intIn, bytes=4) {
 					<path d="M4 17l4.5-4.5 3.5 3.5L15 12l5 5"></path>
 				</svg>
 				<span><b>传图</b><i>图片 / 画布 / 刷新</i></span>
+			</button>
+			<button class="navitem" data-tab="text" onclick="showTab('text')">
+				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+					<path d="M5 6h14M12 6v13M9 19h6"></path>
+				</svg>
+				<span><b>文字模式</b><i>标题 / 正文 / 底文 · 6 版式</i></span>
 			</button>
 			<div class="nav-label">屏幕内容</div>
 			<button class="navitem" data-tab="timetable" onclick="showTab('timetable')">
@@ -1980,6 +2037,96 @@ function intToHex(intIn, bytes=4) {
 				<details class="hint">
 					<summary></summary>
 					<div>0x05 起流 → 0x06/0x07 分两遍传黑、红面 → 0x08 异步刷新。bit=0 为有色；日志收满 30000 字节才算传完，数据够但没刷出来就点「只刷新」。</div>
+				</details>
+			</div>
+		</section>
+
+		<!-- ---------- 文字模式 ---------- -->
+		<section class="panel" data-panel="text" hidden>
+		<header class="page-head">
+			<div class="ph-text"><h1>文字模式</h1><p>把标题、正文、底文渲染成 400×300 三色位图下发常显；屏幕不需要字库，固件零改动</p></div>
+			<div class="ph-chips"><span>400 × 300</span><span>三色</span><span>0x05 / 0x08</span></div>
+		</header>
+			<div class="group-head"><span>01</span><b>内容与版式</b><i>三段式 / 单段式 · 6 款版式</i></div>
+			<div class="card">
+				<div class="card-head">
+					<h2>文字内容</h2>
+					<span class="hintline">预览即所见 · 改字自动重绘并保存草稿</span>
+				</div>
+				<div class="pttxt-row">
+					<label>版式
+						<select id="ptTxt_tpl" onchange="ptTxtTplChange()">
+							<option value="notice">公告卡 · 红色标题栏</option>
+							<option value="quote">文字卡 · 简洁留白</option>
+							<option value="price">价签卡 · 大号数字</option>
+							<option value="quote_h">金句横排（单段）</option>
+							<option value="vertical">竖排古籍（单段）</option>
+							<option value="big">大字单句（单段）</option>
+						</select>
+					</label>
+					<span class="muted">切换版式会套用该版式推荐的字号 / 颜色 / 对齐（字体保持你选的）</span>
+				</div>
+				<div class="pttxt-row">
+					<label class="pttxt-grow">标题 <input type="text" id="ptTxt_title" maxlength="40" value="拾一页光" placeholder="标题（三段式顶部）" oninput="ptTxtRenderSoon()"></label>
+					<label class="pttxt-grow">底文 / 落款 <input type="text" id="ptTxt_caption" maxlength="65" value="拾光签 · 写自己的字" placeholder="底文（三段式底部细线下方）" oninput="ptTxtRenderSoon()"></label>
+				</div>
+				<div class="pttxt-row">
+					<textarea id="ptTxt_body" rows="3" maxlength="240" placeholder="正文（支持换行）…" oninput="ptTxtRenderSoon()">最快的脚步不是冲刺，而是坚持。</textarea>
+				</div>
+				<div class="pttxt-row pttxt-seg"><b class="pttxt-seg-name">标题</b>
+					<label>字体 <select id="ptTxt_t_font" onchange="ptTxtRender()"></select></label>
+					<label>字号 <input type="range" id="ptTxt_t_size" min="12" max="72" value="32" oninput="ptTxtRenderSoon()" onchange="ptTxtRender()"><output id="ptTxt_t_size_v">32</output> px</label>
+					<label>颜色 <select id="ptTxt_t_color" onchange="ptTxtRender()"><option value="white">白</option><option value="black">黑</option><option value="red">朱红</option></select></label>
+					<label>对齐 <select id="ptTxt_t_align" onchange="ptTxtRender()"><option value="center">居中</option><option value="left">靠左</option><option value="right">靠右</option></select></label>
+				</div>
+				<div class="pttxt-row pttxt-seg"><b class="pttxt-seg-name">正文</b>
+					<label>字体 <select id="ptTxt_b_font" onchange="ptTxtRender()"></select></label>
+					<label>字号 <input type="range" id="ptTxt_b_size" min="12" max="120" value="26" oninput="ptTxtRenderSoon()" onchange="ptTxtRender()"><output id="ptTxt_b_size_v">26</output> px</label>
+					<label>颜色 <select id="ptTxt_b_color" onchange="ptTxtRender()"><option value="black">黑</option><option value="red">朱红</option><option value="white">白</option></select></label>
+					<label>对齐 <select id="ptTxt_b_align" onchange="ptTxtRender()"><option value="left">靠左</option><option value="center">居中</option><option value="right">靠右</option></select></label>
+				</div>
+				<div class="pttxt-row pttxt-seg"><b class="pttxt-seg-name">底文</b>
+					<label>字体 <select id="ptTxt_c_font" onchange="ptTxtRender()"></select></label>
+					<label>字号 <input type="range" id="ptTxt_c_size" min="8" max="36" value="15" oninput="ptTxtRenderSoon()" onchange="ptTxtRender()"><output id="ptTxt_c_size_v">15</output> px</label>
+					<label>颜色 <select id="ptTxt_c_color" onchange="ptTxtRender()"><option value="black">黑</option><option value="red">朱红</option><option value="white">白</option></select></label>
+					<label>对齐 <select id="ptTxt_c_align" onchange="ptTxtRender()"><option value="right">靠右</option><option value="left">靠左</option><option value="center">居中</option></select></label>
+				</div>
+				<div class="pttxt-row">
+					<label>导入本地字体 <input type="file" id="ptTxt_fontfile" accept=".ttf,.otf,.woff,.woff2" onchange="ptTxtFontImport()"></label>
+					<button class="ghost sm" type="button" onclick="ptTxtRender()">重新渲染</button>
+					<button class="ghost sm" type="button" onclick="ptTxtReset()" title="把文字和参数恢复为默认示例">恢复默认示例</button>
+				</div>
+			</div>
+
+			<div class="group-head"><span>02</span><b>预览与下发</b><i>三色预览 · 场景 5「图片 / 品牌」</i></div>
+			<div class="card">
+				<div class="card-head">
+					<h2>三色预览</h2>
+					<span class="hintline" id="ptTxt_preview_label">三色预览（400×300，所见即所发）</span>
+				</div>
+				<div class="pttxt-canvas-wrap">
+					<canvas id="ptTxt_preview" width="400" height="300"></canvas>
+				</div>
+				<div class="legend">
+					<span><i class="color-dot" style="background:#000"></i>黑</span>
+					<span><i class="color-dot" style="background:#ff0000"></i>朱红</span>
+					<span><i class="color-dot" style="background:#fff"></i>白</span>
+					<span>· 像素只有这三色，与设备上看到的一致</span>
+				</div>
+				<div class="toolbar" style="margin-top:12px">
+					<button class="primary-lg pttxt-send" id="ptTxt_send_btn" data-conn onclick="ptTxtSend()" disabled title="先确认屏幕在场景 5，再通过既有传图管线下发（刷新约 15~40 秒）">下发文字到屏幕</button>
+					<button class="secondary" type="button" onclick="ptTxtSavePng()" title="把预览导出为 400×300 三色 PNG（浏览器端，不需要连接设备）">保存 PNG</button>
+				</div>
+				<p class="pttxt-note" id="ptTxt_font_note">外部字体按需加载（仅选中才下载）；缺字回退系统字体；导入的本地字体仅在本浏览器生效、不上传。<b>预览即所见</b>。</p>
+				<details class="hint">
+					<summary></summary>
+					<div>
+						· 前三款（公告卡 / 文字卡 / 价签卡）是「标题 + 正文 + 底文」三段式，三段各自独立设置字体、字号、颜色、对齐；后三款（金句横排 / 竖排古籍 / 大字单句）是单段式，只用正文框与其控件（正文为空时退回用标题）。<br>
+						· 价签卡把正文框当大号数字（如 ¥ 39.9），96px 加粗居中，换行会转成空格；竖排古籍从右向左逐列排，超出列数 / 列高会用省略号截断。<br>
+						· 字体：七款子集统一收录 GB2312 一级 3903 字 —— 现代黑体 / 古典宋体（Noto CJK，OFL）、鸿蒙黑体 / 粗黑（HarmonyOS Sans SC，华为免费商用）、小米黑体（MiSans，小米免费商用）、手写楷体（霞鹜文楷，OFL）、海报斜黑（得意黑，OFL）；另备系统字体兜底。<br>
+						· 下发先读 0x0B 确认屏幕在场景 5「图片 / 品牌」：不在会先询问再切页（整刷约 20 秒）→ 传图刷新约 15~40 秒；下发内容同样写入「传图」页的画布，那里也能直接「只刷新 0x08」。<br>
+						· 草稿自动保存在本浏览器（刷新后还原），换电脑不同步；要长期保存请点「保存 PNG」。
+					</div>
 				</details>
 			</div>
 		</section>
@@ -2514,7 +2661,7 @@ function intToHex(intIn, bytes=4) {
 		}
 
 		/* ===================== 标签页 ===================== */
-		const TABS = ['time', 'image', 'timetable', 'ota', 'sws'];
+		const TABS = ['time', 'image', 'text', 'timetable', 'ota', 'sws'];
 		let currentTab = 'time';
 
 		function showTab(name) {
@@ -5769,6 +5916,440 @@ function intToHex(intIn, bytes=4) {
 			evtFillSlots();
 		});
 	})();
+	</script>
+	<script>
+	  // ==================== 文字模式（pt-3，参考 2.13 控制台）====================
+	  // 浏览器把「标题 + 正文 + 底文」渲染成 400×300 三色位图，写入既有 #canvas 后走既有 sendimg()
+	  // 下发；屏幕不需要字库、固件零改动。七款外部字体是 GB2312 一级 3903 字子集（fonts/*.woff2），
+	  // @font-face 用相对路径按需加载；file:// 离线打开取不到时会回退系统字体 + 支持本地导入。
+	  (function () {
+	    var W = 400, H = 300;
+	    var PT_TXT_TPL = ['notice', 'quote', 'price', 'quote_h', 'vertical', 'big'];
+	    var FONTS = [
+	      ['BZHei', '现代黑体 · Noto Sans CJK'],
+	      ['BZSong', '古典宋体 · Noto Serif CJK'],
+	      ['BZHarmony', '鸿蒙黑体 · HarmonyOS Sans'],
+	      ['BZHarmonyB', '鸿蒙粗黑 · HarmonyOS Sans Bold'],
+	      ['BZMiSans', '小米黑体 · MiSans'],
+	      ['BZWenKai', '手写楷体 · 霞鹜文楷'],
+	      ['BZSmiley', '海报斜黑 · 得意黑'],
+	      ['system', '系统字体兜底']
+	    ];
+	    var COLOR = { black: '#000000', white: '#ffffff', red: '#d60000' };
+	    var SINGLE = { quote_h: 1, big: 1, vertical: 1 };
+	    // 版式 = 预设的绘制参数（400×300 口径）：切版式时套用该版式推荐的字号 / 颜色 / 对齐
+	    var PRESET = {
+	      notice: { t: { size: 32, color: 'white', align: 'center' }, b: { size: 26, color: 'black', align: 'left' }, c: { size: 15, color: 'black', align: 'right' } },
+	      quote: { t: { size: 32, color: 'black', align: 'left' }, b: { size: 26, color: 'black', align: 'left' }, c: { size: 15, color: 'black', align: 'right' } },
+	      price: { t: { size: 28, color: 'black', align: 'left' }, b: { size: 96, color: 'red', align: 'center' }, c: { size: 15, color: 'black', align: 'right' } },
+	      quote_h: { b: { size: 36, color: 'black', align: 'center' } },
+	      vertical: { b: { size: 28, color: 'black', align: 'right' } },
+	      big: { b: { size: 64, color: 'black', align: 'center' } }
+	    };
+	    var DEFAULT_TEXT = { tpl: 'notice', title: '拾一页光', body: '最快的脚步不是冲刺，而是坚持。', caption: '拾光签 · 写自己的字' };
+	    var SEG_RANGE = { t: [12, 72], b: [12, 120], c: [8, 36] };
+	    var DRAFT_KEY = 'textDraft';
+	    var FONT_DEGRADED = false;
+	    var FAILED = {};
+	    var renderTimer = 0;
+
+	    function $(id) { return document.getElementById(id); }
+	    function externalFont(f) { return !!f && f !== 'system' && f.indexOf('PTLocal_') !== 0; }
+	    function fontFamily(f) { return f === 'system' ? 'sans-serif' : ('"' + f + '", sans-serif'); }
+	    function clamp(v, lo, hi) { v = Math.round(v); return v < lo ? lo : (v > hi ? hi : v); }
+	    function fontCSS(f, size, bold) {
+	      var fam = f;
+	      if (externalFont(fam) && (!document.fonts || !document.fonts.check(size + 'px "' + fam + '"'))) fam = 'system';
+	      return (bold ? 'bold ' : '') + size + 'px ' + fontFamily(fam);
+	    }
+
+	    function fillFontSelects() {
+	      FONTS.forEach(function (e) {
+	        ['ptTxt_t_font', 'ptTxt_b_font', 'ptTxt_c_font'].forEach(function (id) {
+	          var sel = $(id); if (!sel) return;
+	          var o = document.createElement('option'); o.value = e[0]; o.textContent = e[1];
+	          sel.appendChild(o);
+	        });
+	      });
+	      var t = $('ptTxt_t_font'), b = $('ptTxt_b_font'), c = $('ptTxt_c_font');
+	      if (t) t.value = 'BZHarmonyB';
+	      if (b) b.value = 'BZHei';
+	      if (c) c.value = 'BZWenKai';
+	    }
+
+	    function seg(id) {
+	      var g = function (p) { return $('ptTxt_' + id + '_' + p); };
+	      var r = SEG_RANGE[id] || [6, 120];
+	      return {
+	        font: g('font').value,
+	        size: clamp(parseInt(g('size').value, 10) || r[0], r[0], r[1]),
+	        color: g('color').value,
+	        align: g('align').value,
+	        bold: false
+	      };
+	    }
+	    function config() {
+	      return {
+	        tpl: $('ptTxt_tpl').value,
+	        title: $('ptTxt_title').value.trim(),
+	        body: $('ptTxt_body').value.trim(),
+	        caption: $('ptTxt_caption').value.trim(),
+	        t: seg('t'), b: seg('b'), c: seg('c')
+	      };
+	    }
+	    function hasText(cfg) { return SINGLE[cfg.tpl] ? !!(cfg.body || cfg.title) : !!(cfg.title || cfg.body || cfg.caption); }
+
+	    // 逐字测宽换行（与 2.13 文字模式同一算法）
+	    function wrapText(ctx, text, maxW) {
+	      var lines = [];
+	      text.split('\n').forEach(function (para) {
+	        var line = '';
+	        for (var i = 0; i < para.length; i++) {
+	          var ch = para[i];
+	          if (line && ctx.measureText(line + ch).width > maxW) { lines.push(line); line = ch; }
+	          else line += ch;
+	        }
+	        lines.push(line);
+	      });
+	      return lines;
+	    }
+
+	    // 在归一化框 {x,y,w,h}（0~1）内画一段文字；返回是否因超出可用空间被截断
+	    function drawSeg(ctx, text, box, sc, CW, CH) {
+	      if (!text) return false;
+	      var x = box.x * CW, y = box.y * CH, w = box.w * CW, h = box.h * CH;
+	      var size = clamp(sc.size, 6, 120);
+	      ctx.save();
+	      ctx.font = fontCSS(sc.font, size, sc.bold);
+	      ctx.fillStyle = COLOR[sc.color] || '#000000';
+	      ctx.textBaseline = 'middle';
+	      ctx.textAlign = sc.align === 'left' ? 'left' : (sc.align === 'right' ? 'right' : 'center');
+	      var tx = sc.align === 'left' ? x : (sc.align === 'right' ? x + w : x + w / 2);
+	      var lines = wrapText(ctx, text, w);
+	      var lh = size * 1.25, maxLines = Math.max(1, Math.floor(h / lh));
+	      var clipped = lines.length > maxLines;
+	      var shown = lines.slice(0, maxLines);
+	      if (clipped && shown.length) {
+	        var last = shown[shown.length - 1] || '';
+	        while (last && ctx.measureText(last + '…').width > w) last = last.slice(0, -1);
+	        shown[shown.length - 1] = last + '…';
+	      }
+	      var y0 = y + (h - (shown.length - 1) * lh) / 2;
+	      shown.forEach(function (l, i) { ctx.fillText(l, tx, y0 + i * lh); });
+	      ctx.restore();
+	      return clipped;
+	    }
+	    function footer(ctx, cfg, CW, CH) {
+	      ctx.save();
+	      ctx.fillStyle = '#000000';
+	      ctx.fillRect(CW * 0.08, CH * 0.82, CW * 0.84, Math.max(1, CH * 0.008));
+	      ctx.restore();
+	      return drawSeg(ctx, cfg.caption, { x: 0.08, y: 0.845, w: 0.84, h: 0.13 }, cfg.c, CW, CH);
+	    }
+
+	    // 六款版式（归一化坐标，400×300 下即像素值）：前三款三段式，后三款单段式
+	    var TPL = {
+	      // 公告卡：红底标题栏（H*0.25）+ 标题 / 正文 / 底文
+	      notice: function (ctx, cfg, CW, CH) {
+	        ctx.fillStyle = '#d60000'; ctx.fillRect(0, 0, CW, CH * 0.25);
+	        var a = drawSeg(ctx, cfg.title, { x: 0.06, y: 0.02, w: 0.88, h: 0.21 }, cfg.t, CW, CH);
+	        var b = drawSeg(ctx, cfg.body, { x: 0.08, y: 0.30, w: 0.84, h: 0.48 }, cfg.b, CW, CH);
+	        var c = footer(ctx, cfg, CW, CH);
+	        return a || b || c;
+	      },
+	      // 文字卡：左侧红竖条（x0.07 / y0.10 / w max(5, W*0.022) / h H*0.18）+ 标题 / 正文 / 底文
+	      quote: function (ctx, cfg, CW, CH) {
+	        ctx.fillStyle = '#d60000'; ctx.fillRect(CW * 0.07, CH * 0.10, Math.max(5, CW * 0.022), CH * 0.18);
+	        var a = drawSeg(ctx, cfg.title, { x: 0.13, y: 0.10, w: 0.80, h: 0.20 }, cfg.t, CW, CH);
+	        var b = drawSeg(ctx, cfg.body, { x: 0.08, y: 0.34, w: 0.84, h: 0.44 }, cfg.b, CW, CH);
+	        var c = footer(ctx, cfg, CW, CH);
+	        return a || b || c;
+	      },
+	      // 价签卡：标题 + 大号加粗数字（正文框，换行转空格）+ 底文
+	      price: function (ctx, cfg, CW, CH) {
+	        var a = drawSeg(ctx, cfg.title, { x: 0.08, y: 0.06, w: 0.84, h: 0.28 }, cfg.t, CW, CH);
+	        var big = { font: cfg.b.font, size: cfg.b.size, color: cfg.b.color, align: cfg.b.align, bold: true };
+	        var b = drawSeg(ctx, cfg.body.replace(/\n/g, ' '), { x: 0.08, y: 0.38, w: 0.84, h: 0.42 }, big, CW, CH);
+	        var c = footer(ctx, cfg, CW, CH);
+	        return a || b || c;
+	      },
+	      // 金句横排（单段，居中）
+	      quote_h: function (ctx, cfg, CW, CH) {
+	        var s = { font: cfg.b.font, size: cfg.b.size, color: cfg.b.color, align: 'center', bold: false };
+	        return drawSeg(ctx, cfg.body || cfg.title, { x: 0.06, y: 0.10, w: 0.88, h: 0.80 }, s, CW, CH);
+	      },
+	      // 大字单句（单段，加粗居中）
+	      big: function (ctx, cfg, CW, CH) {
+	        var s = { font: cfg.b.font, size: cfg.b.size, color: cfg.b.color, align: 'center', bold: true };
+	        return drawSeg(ctx, (cfg.body || cfg.title).replace(/\n/g, ''), { x: 0.04, y: 0.08, w: 0.92, h: 0.84 }, s, CW, CH);
+	      },
+	      // 竖排古籍（单段，从右向左逐列；左对齐时改从左向右）
+	      vertical: function (ctx, cfg, CW, CH) {
+	        var text = (cfg.body || cfg.title).replace(/\s/g, '');
+	        if (!text) return false;
+	        var size = Math.min(cfg.b.size, Math.round(CW / 8));
+	        ctx.save();
+	        ctx.font = fontCSS(cfg.b.font, size, false);
+	        ctx.fillStyle = COLOR[cfg.b.color] || '#000000';
+	        ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
+	        var cols = Math.max(1, Math.floor((CW - 8) / (size + 4)));
+	        var perCol = Math.max(1, Math.floor((CH - 8) / (size + 2)));
+	        var chars = text.slice(0, cols * perCol);
+	        for (var c = 0; c < cols; c++) {
+	          var x = cfg.b.align === 'left' ? (8 + c * (size + 4) + size / 2) : (CW - 8 - c * (size + 4) - size / 2);
+	          for (var r = 0; r < perCol; r++) {
+	            var idx = c * perCol + r;
+	            if (idx < chars.length) ctx.fillText(chars[idx], x, 8 + r * (size + 2) + size / 2);
+	          }
+	        }
+	        ctx.restore();
+	        return chars.length < text.length;
+	      }
+	    };
+
+	    // 4× 超采样：4 倍逻辑尺寸排版绘制 → 双线性缩回 400×300 → 逐像素按「红覆盖率 + 亮度」量化。
+	    // 笔画边缘由 1× 硬切改为面积平均后再判定，细笔画不粘连、不断线；输出严格黑 / 白 / 朱红三色，
+	    // 与默认品牌图、canvas2bytes420 口径一致（不需要再抖动）。
+	    function draw(cfg) {
+	      var cv = $('ptTxt_preview');
+	      if (!cv) return;
+	      var SS = 4;
+	      var hi = document.createElement('canvas'); hi.width = W * SS; hi.height = H * SS;
+	      var hc = hi.getContext('2d');
+	      hc.fillStyle = '#ffffff'; hc.fillRect(0, 0, hi.width, hi.height);
+	      hc.save(); hc.scale(SS, SS);
+	      var clipped = (TPL[cfg.tpl] || TPL.notice)(hc, cfg, W, H);
+	      hc.restore();
+	      var off = document.createElement('canvas'); off.width = W; off.height = H;
+	      var oc = off.getContext('2d');
+	      oc.imageSmoothingEnabled = true; oc.imageSmoothingQuality = 'high';
+	      oc.drawImage(hi, 0, 0, W, H);
+	      var img = oc.getImageData(0, 0, W, H), d = img.data;
+	      for (var i = 0; i < d.length; i += 4) {
+	        var r = d[i], g = d[i + 1], b = d[i + 2];
+	        var isRed = (r > 70) && ((r - Math.max(g, b)) > 90);
+	        if (isRed) { d[i] = 255; d[i + 1] = 0; d[i + 2] = 0; }
+	        else { var lum = 0.299 * r + 0.587 * g + 0.114 * b; var w2 = lum >= 125; d[i] = d[i + 1] = d[i + 2] = w2 ? 255 : 0; }
+	        d[i + 3] = 255;
+	      }
+	      oc.putImageData(img, 0, 0);
+	      var p = cv.getContext('2d');
+	      p.imageSmoothingEnabled = false;
+	      p.drawImage(off, 0, 0);
+	      var lab = $('ptTxt_preview_label');
+	      if (lab) lab.textContent = '三色预览（400×300，所见即所发）';
+	      var note = $('ptTxt_font_note');
+	      if (note && !FONT_DEGRADED) {
+	        note.innerHTML = clipped
+	          ? '<b>部分文字超出可用空间</b>，预览末尾已用省略号截断，请缩短文字或调小字号。'
+	          : '外部字体按需加载（仅选中才下载）；缺字回退系统字体；导入的本地字体仅在本浏览器生效、不上传。<b>预览即所见</b>。';
+	      }
+	    }
+
+	    // 异步按需加载当前三段用到的外部字体；加载完成后重绘一次（首次先用系统字体，不空白）
+	    async function ensureFonts(cfg) {
+	      if (!document.fonts || !document.fonts.load) return;
+	      var fams = [cfg.t.font, cfg.b.font, cfg.c.font], changed = false, failed = false;
+	      for (var i = 0; i < fams.length; i++) {
+	        var f = fams[i];
+	        if (!externalFont(f) || FAILED[f]) continue;
+	        try {
+	          if (document.fonts.check('24px "' + f + '"')) continue;
+	        } catch (e) { }
+	        try {
+	          var got = await document.fonts.load('24px "' + f + '"', '中文Aa测试');
+	          var ok = !!(got && got.length);
+	          if (ok) { try { ok = document.fonts.check('24px "' + f + '"'); } catch (e2) { ok = true; } }
+	          if (ok) changed = true; else { failed = true; FAILED[f] = 1; }
+	        } catch (e) { failed = true; FAILED[f] = 1; }
+	      }
+	      if (changed) draw(config());
+	      if (failed) {
+	        FONT_DEGRADED = true;
+	        var n = $('ptTxt_font_note');
+	        if (n) n.innerHTML = '外部字体未加载（<b>用 file:// 本地打开时正常</b>），已回退系统字体；可改用线上地址打开，或点「导入本地字体」补齐。';
+	      }
+	    }
+
+	    function saveDraft() {
+	      if (!window.PT) return;
+	      try {
+	        PT.set(DRAFT_KEY, JSON.stringify({
+	          tpl: $('ptTxt_tpl').value,
+	          title: $('ptTxt_title').value,
+	          body: $('ptTxt_body').value,
+	          caption: $('ptTxt_caption').value,
+	          t: seg('t'), b: seg('b'), c: seg('c')
+	        }));
+	      } catch (e) { }
+	    }
+	    function loadDraft() {
+	      if (!window.PT) return false;
+	      var raw = '';
+	      try { raw = PT.get(DRAFT_KEY, ''); } catch (e) { raw = ''; }
+	      if (!raw) return false;
+	      var d = null;
+	      try { d = JSON.parse(raw); } catch (e) { d = null; }
+	      if (!d || typeof d !== 'object') return false;
+	      var tplSel = $('ptTxt_tpl');
+	      if (typeof d.tpl === 'string' && TPL[d.tpl] && tplSel) tplSel.value = d.tpl;
+	      if (typeof d.title === 'string') $('ptTxt_title').value = d.title;
+	      if (typeof d.body === 'string') $('ptTxt_body').value = d.body;
+	      if (typeof d.caption === 'string') $('ptTxt_caption').value = d.caption;
+	      ['t', 'b', 'c'].forEach(function (k) {
+	        var s = d[k]; if (!s || typeof s !== 'object') return;
+	        var r = SEG_RANGE[k];
+	        var fsel = $('ptTxt_' + k + '_font');
+	        if (typeof s.font === 'string' && fsel) {
+	          for (var i = 0; i < fsel.options.length; i++) {
+	            if (fsel.options[i].value === s.font) { fsel.value = s.font; break; }
+	          }
+	        }
+	        if (s.size !== undefined) $('ptTxt_' + k + '_size').value = clamp(parseInt(s.size, 10) || r[0], r[0], r[1]);
+	        if (typeof s.color === 'string' && COLOR[s.color]) $('ptTxt_' + k + '_color').value = s.color;
+	        if (typeof s.align === 'string' && /^(left|center|right)$/.test(s.align)) $('ptTxt_' + k + '_align').value = s.align;
+	      });
+	      return true;
+	    }
+
+	    function render() {
+	      ['t', 'b', 'c'].forEach(function (k) {
+	        var o = $('ptTxt_' + k + '_size_v'), r = $('ptTxt_' + k + '_size');
+	        if (o && r) o.textContent = r.value;
+	      });
+	      var cfg = config();
+	      draw(cfg);
+	      saveDraft();
+	      return ensureFonts(cfg);
+	    }
+	    function renderSoon() {
+	      if (renderTimer) clearTimeout(renderTimer);
+	      renderTimer = setTimeout(function () { renderTimer = 0; render(); }, 60);
+	    }
+	    function applyPreset() {
+	      var p = PRESET[$('ptTxt_tpl').value];
+	      if (!p) return;
+	      ['t', 'b', 'c'].forEach(function (k) {
+	        if (!p[k]) return;
+	        Object.keys(p[k]).forEach(function (a) {
+	          var e = $('ptTxt_' + k + '_' + a);
+	          if (e) e.value = p[k][a];
+	        });
+	      });
+	    }
+	    function tplChange() { applyPreset(); render(); }
+	    function reset() {
+	      $('ptTxt_tpl').value = DEFAULT_TEXT.tpl;
+	      $('ptTxt_title').value = DEFAULT_TEXT.title;
+	      $('ptTxt_body').value = DEFAULT_TEXT.body;
+	      $('ptTxt_caption').value = DEFAULT_TEXT.caption;
+	      $('ptTxt_t_font').value = 'BZHarmonyB';
+	      $('ptTxt_b_font').value = 'BZHei';
+	      $('ptTxt_c_font').value = 'BZWenKai';
+	      applyPreset();
+	      render();
+	    }
+
+	    // 本地字体导入（FontFace + blob，仅本浏览器生效、不上传）
+	    function fontImport() {
+	      var f = $('ptTxt_fontfile');
+	      if (!f.files || !f.files.length) return;
+	      var file = f.files[0], name = 'PTLocal_' + Date.now(), url = URL.createObjectURL(file);
+	      var ff = new FontFace(name, 'url(' + url + ')');
+	      ff.load().then(function (loaded) {
+	        document.fonts.add(loaded);
+	        ['ptTxt_t_font', 'ptTxt_b_font', 'ptTxt_c_font'].forEach(function (id) {
+	          var sel = $(id), o = document.createElement('option');
+	          o.value = name; o.textContent = '本地导入：' + file.name; sel.appendChild(o);
+	        });
+	        var t = $('ptTxt_t_font'); if (t) t.value = name;
+	        render();
+	        addLog('本地字体已载入：' + file.name + '（仅本浏览器生效，不上传）', 'ok', 'img');
+	      }).catch(function (e) {
+	        addLog('本地字体载入失败：' + (e && e.message ? e.message : e), 'err', 'img');
+	      }).then(function () {
+	        setTimeout(function () { URL.revokeObjectURL(url); }, 30000);
+	      });
+	    }
+
+	    // 保存 PNG（400×300 三色位图，浏览器端下载）
+	    function savePng() {
+	      var c = $('ptTxt_preview');
+	      if (!c) return;
+	      c.toBlob(function (blob) {
+	        if (!blob) { addLog('PNG 导出失败', 'err', 'img'); return; }
+	        var url = URL.createObjectURL(blob);
+	        var a = document.createElement('a');
+	        a.href = url;
+	        a.download = 'picktime-text-400x300-' + Date.now() + '.png';
+	        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+	        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+	        addLog('已保存 PNG：picktime-text-400x300 三色位图', 'ok', 'img');
+	      }, 'image/png');
+	    }
+
+	    // 场景检查：读 0x0B 确认屏幕在场景 5「图片 / 品牌」；不在则询问后先切页再下发
+	    async function ensureScene() {
+	      var st = null;
+	      try { st = await readStatusOnce(8000, true); } catch (e) { st = lastStatus || null; }
+	      if (st && st.scene === 5) return true;
+	      var known = !!(st && typeof st.scene === 'number' && SCENE_NAMES[st.scene]);
+	      var cur = known
+	        ? ('在「' + SCENE_NAMES[st.scene] + '」页')
+	        : '不在「图片 / 品牌」页（刚没读到状态，可能正在刷新）';
+	      var ok = confirm('当前屏幕' + cur + '，不是场景 5「图片 / 品牌」。\n\n'
+	        + '文字图要显示在屏幕上，需要先把设备切到场景 5（切页整刷约 20 秒），再传图刷新约 15~40 秒。\n\n'
+	        + '现在切换并继续下发？');
+	      if (!ok) return false;
+	      addLog('文字模式：先切到场景 5「图片 / 品牌」…', 'up', 'img');
+	      await setScene(5);
+	      return true;
+	    }
+
+	    async function send() {
+	      if (!epdCharacteristic) { addLog('请先连接设备', 'warn', 'img'); return; }
+	      var cfg = config();
+	      if (!hasText(cfg)) { addLog('请先输入文字', 'warn', 'img'); return; }
+	      await render();
+	      if (!(await ensureScene())) { addLog('已取消下发：场景检查未通过', 'warn', 'img'); return; }
+	      var src = $('ptTxt_preview'), dst = $('canvas');
+	      var dctx = dst.getContext('2d');
+	      dctx.save();
+	      dctx.imageSmoothingEnabled = false;
+	      dctx.fillStyle = '#ffffff';
+	      dctx.fillRect(0, 0, dst.width, dst.height);
+	      dctx.drawImage(src, 0, 0);
+	      dctx.restore();
+	      addLog('文字模式：已写入画布（400×300 三色），开始下发', 'ok', 'img');
+	      await sendimg();
+	      addLog('文字已下发；若屏幕还停在别的界面，点顶部「界面切换 → 5 图片 / 品牌」', 'ok', 'img');
+	    }
+
+	    function init() {
+	      fillFontSelects();
+	      if (!loadDraft()) {
+	        $('ptTxt_title').value = DEFAULT_TEXT.title;
+	        $('ptTxt_body').value = DEFAULT_TEXT.body;
+	        $('ptTxt_caption').value = DEFAULT_TEXT.caption;
+	        applyPreset();
+	      }
+	      render();
+	    }
+
+	    window.PT_TXT_TPL = PT_TXT_TPL;
+	    window.ptTxtFonts = FONTS;
+	    window.ptTxtConfig = config;
+	    window.ptTxtDraw = draw;
+	    window.ptTxtRender = render;
+	    window.ptTxtRenderSoon = renderSoon;
+	    window.ptTxtTplChange = tplChange;
+	    window.ptTxtReset = reset;
+	    window.ptTxtFontImport = fontImport;
+	    window.ptTxtSavePng = savePng;
+	    window.ptTxtEnsureScene = ensureScene;
+	    window.ptTxtSend = send;
+	    init();
+	  })();
 	</script>
 </body>
 </html>
