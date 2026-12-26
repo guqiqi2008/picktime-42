@@ -46,14 +46,18 @@
 		}
 	}
 
+	// 当前广播名格式（pt-5）：PICKT + MAC 后 3 字节（6 位十六进制），例 PICKT030201。
 	// 旧品牌广播名前缀用字符码拼出（产物里不出现旧品牌字面量）。
-	// OTA 前设备广播的旧名字会被 Chrome / Windows 缓存，navigator.bluetooth.getDevices()
-	// 仍返回旧 name；日志与界面一律把旧前缀归一到 PICKTIME_（后缀不变）。
+	// 旧广播名会被 Chrome / Windows 缓存（旧品牌前缀 + xxxxxx、上一版 picktime 固件 PICKTIME_xxxxxx），
+	// navigator.bluetooth.getDevices() 仍返回旧 name；日志与本地记录统一归一为 PICKTxxxxxx（后缀不变）。
 	var LEGACY_NAME_PREFIX = String.fromCharCode(87, 90, 66, 90) + '_';
+	var OLD_PICKTIME_PREFIX = 'PICKTIME_';
 
 	function ptFixName(n) {
 		if (!n) return '';
-		return n.indexOf(LEGACY_NAME_PREFIX) === 0 ? ('PICKTIME_' + n.slice(LEGACY_NAME_PREFIX.length)) : n;
+		if (n.indexOf(LEGACY_NAME_PREFIX) === 0) return 'PICKT' + n.slice(LEGACY_NAME_PREFIX.length);
+		if (n.indexOf(OLD_PICKTIME_PREFIX) === 0) return 'PICKT' + n.slice(OLD_PICKTIME_PREFIX.length);
+		return n;
 	}
 
 	async function pickDevice(options) {
@@ -1819,7 +1823,7 @@ function intToHex(intIn, bytes=4) {
 		<div class="logo">PT</div>
 		<div>
 			<h1>picktime 4.2</h1>
-			<p>三色电子纸控制台 · <span id="pagestamp" title="页面版本。如果和设备上刚改的对不上，说明浏览器用的是缓存的旧页面：Ctrl+Shift+R 强制刷新">pt-4 · 2026-12-26</span></p>
+			<p>三色电子纸控制台 · <span id="pagestamp" title="页面版本。如果和设备上刚改的对不上，说明浏览器用的是缓存的旧页面：Ctrl+Shift+R 强制刷新">pt-5 · 2026-12-26</span></p>
 		</div>
 	</div>
 	<div class="tb-conn">
@@ -1828,7 +1832,7 @@ function intToHex(intIn, bytes=4) {
 			<div class="conn-btns">
 				<button id="connectbutton" onclick="preConnect()">连接设备</button>
 				<button class="ghost sm" onclick="reConnect()" title="断开后重连同一台设备">重连</button>
-				<label class="scanall" title="默认只列出广播名以 PICKTIME_ 开头的设备，并复用上次选中的那台；勾上则不过滤、每次点「连接设备」都弹完整选择器（换设备就用它）">
+				<label class="scanall" title="默认只列出广播名以 PICKT 开头的设备（新格式 PICKT030201，也兼容旧固件 PICKTIME_030201），并复用上次选中的那台；勾上则不过滤、每次点「连接设备」都弹完整选择器（换设备就用它）">
 					<input type="checkbox" id="scan-all" data-remember="scanAll"> 全部
 				</label>
 			</div>
@@ -1910,7 +1914,7 @@ function intToHex(intIn, bytes=4) {
 				<span class="hintline">多台设备会同名</span>
 			</div>
 			<div class="hintline" style="line-height:1.75;">
-				当前设备名 <b id="pt-name-cur"></b> 来自出厂默认地址（未单独写过 MAC），所有设备都长这样，多台放一起无法区分。点右侧按钮生成一条唯一地址并写入（0xE5 → flash 0x76000，回读校验后设备自动重启），重启后名称变为 <code>PICKTIME_xxxxxx</code>，不再重复。
+				当前设备名 <b id="pt-name-cur"></b> 来自出厂默认地址（未单独写过 MAC），所有设备都长这样，多台放一起无法区分。点右侧按钮生成一条唯一地址并写入（0xE5 → flash 0x76000，回读校验后设备自动重启），重启后名称变为 <code>PICKTxxxxxx</code>（例 <code>PICKT3A5C7E</code>），不再重复。
 			</div>
 			<div class="toolbar" style="margin-top:8px;">
 				<button class="secondary" data-conn onclick="ptFixDefaultName()" disabled>一键生成唯一名称（写入 MAC 并重启）</button>
@@ -2274,10 +2278,10 @@ function intToHex(intIn, bytes=4) {
 						oninput="macPreview()"></label>
 					<button class="secondary" data-conn id="mac-apply" onclick="changeMac()" disabled>写入并重启</button>
 					<button class="ghost" type="button" onclick="macRandom()" title="生成一条随机唯一的本地管理地址（回文结构，无论固件按原序/逆序落 flash，广播名后缀都唯一），避免多台设备同名">随机唯一</button>
-					<button class="ghost" type="button" onclick="macFillDefault()" title="填入出厂默认地址 A4:C1:38:03:02:01（广播名 PICKTIME_030201，未单独写 MAC 的设备都长这样，仅用于恢复默认）">填入出厂默认</button>
+					<button class="ghost" type="button" onclick="macFillDefault()" title="填入出厂默认地址 A4:C1:38:03:02:01（广播名 PICKT030201，未单独写 MAC 的设备都长这样，仅用于恢复默认）">填入出厂默认</button>
 				</div>
-				<div id="mac-note" class="hintline" style="margin-top:8px;">六组十六进制，例如 AA:BB:20:07:02:08；广播名 = PICKTIME_ + 地址后 3 字节。出厂默认地址是 A4:C1:38:03:02:01（广播名 PICKTIME_030201），每台未单独写 MAC 的设备都一样；给每台设备点「随机唯一」写一条不重复的地址即可。</div>
-				<div class="hintline" style="margin-top:6px;">改的是 0x76000 的公共 BLE 地址，其余扇区内容原样保留；写后回读校验，失败自动回滚。成功后设备自动重启，旧地址与配对缓存失效，需在系统蓝牙里「忘记设备」后用新广播名重新连接（搜索仍按 PICKTIME_ 前缀）。全 00 / 全 FF / 首字节最低位为 1 的组播地址会被拒绝。</div>
+				<div id="mac-note" class="hintline" style="margin-top:8px;">六组十六进制，例如 AA:BB:20:07:02:08；广播名 = PICKT + 地址后 3 字节（6 位十六进制）。出厂默认地址是 A4:C1:38:03:02:01（广播名 PICKT030201），每台未单独写 MAC 的设备都一样；给每台设备点「随机唯一」写一条不重复的地址即可。</div>
+				<div class="hintline" style="margin-top:6px;">改的是 0x76000 的公共 BLE 地址，其余扇区内容原样保留；写后回读校验，失败自动回滚。成功后设备自动重启，旧地址与配对缓存失效，需在系统蓝牙里「忘记设备」后用新广播名重新连接（搜索仍按 PICKT 前缀）。全 00 / 全 FF / 首字节最低位为 1 的组播地址会被拒绝。</div>
 			</div>
 
 			<div class="group-head"><span>03</span><b>自定节日</b><i>10 个每年重复的节日 + 6 个显示位置</i></div>
@@ -4524,7 +4528,7 @@ function intToHex(intIn, bytes=4) {
 		// [0xE5, m0..m5] 按打印顺序发 6 字节；固件写 flash 0x76000（LSB 优先），
 		// 回读校验通过后异步回 [0xE5, 0x00] 并重启（新地址/新广播名要重启后才生效）。
 		// 拒绝：全 00 / 全 FF / 组播（首字节 bit0=1），回 [0xEE, 0xE5, 0x04]。
-		// 广播名 = PICKTIME_ + 地址后 3 字节，如 AA:BB:20:07:02:08 → PICKTIME_070208。
+		// 广播名 = PICKT + 地址后 3 字节（6 位十六进制），如 AA:BB:20:07:02:08 → PICKT070208；出厂默认地址对应 PICKT030201。
 		let macBusy = false;
 		let macPendingName = '';
 
@@ -4541,7 +4545,7 @@ function intToHex(intIn, bytes=4) {
 			if (bytes.every(v => v === 0xFF)) return { err: '全 FF 地址不可连接，已拒绝' };
 			if (bytes[0] & 0x01) return { err: '首字节最低位为 1 是组播地址，不能作为本机地址' };
 			const hex = bytes.map(v => v.toString(16).padStart(2, '0').toUpperCase()).join(':');
-			const name = 'PICKTIME_' + bytes.slice(3).map(v => v.toString(16).padStart(2, '0').toUpperCase()).join('');
+			const name = 'PICKT' + bytes.slice(3).map(v => v.toString(16).padStart(2, '0').toUpperCase()).join('');
 			return { ok: true, bytes, hex, name };
 		}
 
@@ -4559,12 +4563,13 @@ function intToHex(intIn, bytes=4) {
 		}
 
 		// 出厂默认蓝牙地址：flash 模板 01 02 03 38 C1 A4（mac[0..5]），按广播顺序打印是
-		// A4:C1:38:03:02:01，固件生成的广播名是 PICKTIME_030201（mac[2]mac[1]mac[0]）。
+		// A4:C1:38:03:02:01，固件生成的广播名是 PICKT030201（mac[2]mac[1]mac[0]）。
 		// 未单独写过 MAC 的设备全是这个值，所以需要给每台设备生成唯一地址。
 		const PT_DEFAULT_SUFFIXES = ['030201', '020301'];
 
 		function ptNameSuffix(name) {
-			const m = /^PICKTIME_([0-9A-Fa-f]{6})$/.exec(name || '');
+			// 新格式 PICKT030201；兼容旧固件广播的 PICKTIME_030201
+			const m = /^(?:PICKTIME_|PICKT)([0-9A-Fa-f]{6})$/.exec(name || '');
 			return m ? m[1].toUpperCase() : '';
 		}
 
@@ -5365,13 +5370,13 @@ function intToHex(intIn, bytes=4) {
 		}
 
 		// Web Bluetooth 的 filters 与 acceptAllDevices 互斥。默认按广播名前缀
-		// 过滤（固件广播名 = PICKTIME_ + MAC 后 6 位），只列出自己的设备；勾上
+		// 过滤（固件广播名 = PICKT + MAC 后 6 位），只列出自己的设备；勾上
 		// 「全部」才退回全量扫描。与 index.html 共用同一个偏好键。
 		function scanOptions() {
 			const all = document.getElementById('scan-all');
 			const opts = { optionalServices: [SERVICE_UUID, OTA_SVC] };
 			if (all && all.checked) opts.acceptAllDevices = true;
-			else opts.filters = [{ namePrefix: 'PICKTIME_' }];
+			else opts.filters = [{ namePrefix: 'PICKT' }];
 			return opts;
 		}
 
@@ -5384,7 +5389,7 @@ function intToHex(intIn, bytes=4) {
 				try {
 					const opts = scanOptions();
 					addLog(opts.acceptAllDevices ? '扫描：不过滤，列出全部蓝牙设备'
-						: '扫描：只列出广播名以 PICKTIME_ 开头的设备（勾「全部」可取消过滤）', '', 'conn');
+						: '扫描：只列出广播名以 PICKT 开头的设备（勾「全部」可取消过滤）', '', 'conn');
 					// 勾「全部」时不套用上次缓存的设备，直接弹完整选择器 ——
 					// 换设备、换过 MAC、广播名被改坏都走这条路。
 					if (opts.acceptAllDevices || !window.PT) {

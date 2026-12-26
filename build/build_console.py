@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""picktime 4.2 控制台构建脚本（pt-4）
+"""picktime 4.2 控制台构建脚本（pt-5）
 
 输入: build/reference/tlsr8359.html（原版单文件控制台，只读参考）
       assets/picktime-default-400x300.png（PICKTIME 品牌默认图，build_default_image.py 生成）
@@ -8,10 +8,10 @@
 输出: ../picktime-4.2.html（picktime 品牌单文件控制台，功能与协议不变）
 
 改动只落在“品牌层 + 交互层”，不改任何 BLE 协议、GATT UUID、命令解析与下发逻辑：
-  1. 品牌替换：标题 / NS(pt420) / window.PT / 统计 / 镜像路径 / 广播前缀 PICKTIME_
-  2. 设备名归一：系统或浏览器缓存了 OTA 前的旧广播名时，日志与界面统一显示 PICKTIME_ 前缀
-     （旧前缀用字符码拼出，产物里不出现旧品牌字面量）
-  3. 唯一名称：识别出厂默认名（PICKTIME_030201），一键生成随机 MAC（0xE5 写 0x76000 并重启）
+  1. 品牌替换：标题 / NS(pt420) / window.PT / 统计 / 镜像路径 / 广播名格式 PICKT+6位（pt-5)
+  2. 设备名归一：系统或浏览器缓存了旧的广播名（旧品牌 WZBZ_xxxxxx、上一版 picktime 固件
+     PICKTIME_xxxxxx）时，日志与界面统一显示 PICKTxxxxxx（旧品牌前缀用字符码拼出）
+  3. 唯一名称：识别出厂默认名（PICKT030201），一键生成随机 MAC（0xE5 写 0x76000 并重启）
   4. 图片页默认图：内嵌 PICKTIME 品牌默认图（400×300 三色），可「载入默认品牌图」/「一键写入默认图」
   4b. 场景 5 进入守护（pt-4）：固件只在 epd_buffer 还留着主机位图（0x0B 的 pic_ready=1）时
      显示主机图，否则切到场景 5 会画它内置的交流群二维码页。点「5 图片 / 品牌」时先读 0x0B：
@@ -35,7 +35,7 @@ BAIDU_ID = "81dde4c2d5ad6f29bb5b2018fbd5cffc"
 OLD_BAIDU_ID = "7331184a3c570641dee9ef87b68c54be"
 FW_NAME = "picktime-42-v1.1.0.bin"
 FW_PATH = f"firmware/{FW_NAME}"
-CONSOLE_STAMP = "pt-4 · 2026-12-26"
+CONSOLE_STAMP = "pt-5 · 2026-12-26"
 
 # ---------- 文字模式（第 14 段）素材：参考 2.13 控制台【文字模式】，适配 400×300 横屏 ----------
 FONT_DIR = HERE.parent / "fonts"
@@ -703,20 +703,20 @@ def main() -> None:
         '<button class="sm" onclick="otaLoadBuilt()" title="读取页面同目录下的 ' + FW_NAME + '">读取 picktime 镜像</button>')
     rep('<button class="sm" onclick="swsLoadBuilt()">读取 WZBZ.bin</button>',
         '<button class="sm" onclick="swsLoadBuilt()" title="读取页面同目录下的 ' + FW_NAME + '">读取 picktime 镜像</button>')
-    # 6.2 广播名前缀（界面提示、MAC 预览、扫描过滤、日志）
+    # 6.2 广播名格式（pt-5）：PICKT + MAC 后 3 字节（6 位十六进制，无下划线），例 PICKT030201。
+    #     筛选 namePrefix 用 'PICKT'：既匹配新格式 PICKT030201，也兼容上一版固件的 PICKTIME_030201。
     rep("广播名 = WZBZ_ + 地址后 3 字节，如 AA:BB:20:07:02:08 → WZBZ_070208。",
-        "广播名 = PICKTIME_ + 地址后 3 字节，如 AA:BB:20:07:02:08 → PICKTIME_070208。")
-    rep("广播名 = WZBZ_ + 地址后 3 字节", "广播名 = PICKTIME_ + 地址后 3 字节", 1)
-    rep("搜索仍按 WZBZ_ 前缀", "搜索仍按 PICKTIME_ 前缀")
-    rep("const name = 'WZBZ_' + bytes.slice(3)", "const name = 'PICKTIME_' + bytes.slice(3)")
-    rep("固件广播名 = WZBZ_ + MAC 后 6 位", "固件广播名 = PICKTIME_ + MAC 后 6 位")
-    rep("opts.filters = [{ namePrefix: 'WZBZ_' }];", "opts.filters = [{ namePrefix: 'PICKTIME_' }];")
-    rep("默认只列出广播名以 WZBZ_ 开头的设备", "默认只列出广播名以 PICKTIME_ 开头的设备")
-    rep("只列出广播名以 WZBZ_ 开头的设备", "只列出广播名以 PICKTIME_ 开头的设备")
+        "广播名 = PICKT + 地址后 3 字节（6 位十六进制），如 AA:BB:20:07:02:08 → PICKT070208；出厂默认地址对应 PICKT030201。")
+    rep("搜索仍按 WZBZ_ 前缀", "搜索仍按 PICKT 前缀")
+    rep("const name = 'WZBZ_' + bytes.slice(3)", "const name = 'PICKT' + bytes.slice(3)")
+    rep("固件广播名 = WZBZ_ + MAC 后 6 位", "固件广播名 = PICKT + MAC 后 6 位")
+    rep("opts.filters = [{ namePrefix: 'WZBZ_' }];", "opts.filters = [{ namePrefix: 'PICKT' }];")
+    rep("默认只列出广播名以 WZBZ_ 开头的设备", "默认只列出广播名以 PICKT 开头的设备（新格式 PICKT030201，也兼容旧固件 PICKTIME_030201）")
+    rep("只列出广播名以 WZBZ_ 开头的设备", "只列出广播名以 PICKT 开头的设备")
     # 6.3 MAC 提示补充：出厂默认地址与唯一名称
-    rep("六组十六进制，例如 AA:BB:20:07:02:08；广播名 = PICKTIME_ + 地址后 3 字节。",
-        "六组十六进制，例如 AA:BB:20:07:02:08；广播名 = PICKTIME_ + 地址后 3 字节。"
-        "出厂默认地址是 A4:C1:38:03:02:01（广播名 PICKTIME_030201），每台未单独写 MAC 的设备都一样；"
+    rep("六组十六进制，例如 AA:BB:20:07:02:08；广播名 = WZBZ_ + 地址后 3 字节。",
+        "六组十六进制，例如 AA:BB:20:07:02:08；广播名 = PICKT + 地址后 3 字节（6 位十六进制）。"
+        "出厂默认地址是 A4:C1:38:03:02:01（广播名 PICKT030201），每台未单独写 MAC 的设备都一样；"
         "给每台设备点「随机唯一」写一条不重复的地址即可。")
     # 6.4 场景 5（图片页）：默认交流群二维码 -> PICKTIME 品牌图
     rep('<button data-conn onclick="setScene(5)" disabled title="图片页（默认交流群二维码）；传图后会一直保持这张图"><b>5</b><span>图片 / 加群</span></button>',
@@ -731,13 +731,17 @@ def main() -> None:
 
     # ---------- 8. 设备名归一（旧前缀由字符码拼出，产物不出现旧品牌字面量）----------
     rep("\tasync function pickDevice(options) {",
+        "\t// 当前广播名格式（pt-5）：PICKT + MAC 后 3 字节（6 位十六进制），例 PICKT030201。\n"
         "\t// 旧品牌广播名前缀用字符码拼出（产物里不出现旧品牌字面量）。\n"
-        "\t// OTA 前设备广播的旧名字会被 Chrome / Windows 缓存，navigator.bluetooth.getDevices()\n"
-        "\t// 仍返回旧 name；日志与界面一律把旧前缀归一到 PICKTIME_（后缀不变）。\n"
-        "\tvar LEGACY_NAME_PREFIX = String.fromCharCode(87, 90, 66, 90) + '_';\n\n"
+        "\t// 旧广播名会被 Chrome / Windows 缓存（旧品牌前缀 + xxxxxx、上一版 picktime 固件 PICKTIME_xxxxxx），\n"
+        "\t// navigator.bluetooth.getDevices() 仍返回旧 name；日志与本地记录统一归一为 PICKTxxxxxx（后缀不变）。\n"
+        "\tvar LEGACY_NAME_PREFIX = String.fromCharCode(87, 90, 66, 90) + '_';\n"
+        "\tvar OLD_PICKTIME_PREFIX = 'PICKTIME_';\n\n"
         "\tfunction ptFixName(n) {\n"
         "\t\tif (!n) return '';\n"
-        "\t\treturn n.indexOf(LEGACY_NAME_PREFIX) === 0 ? ('PICKTIME_' + n.slice(LEGACY_NAME_PREFIX.length)) : n;\n"
+        "\t\tif (n.indexOf(LEGACY_NAME_PREFIX) === 0) return 'PICKT' + n.slice(LEGACY_NAME_PREFIX.length);\n"
+        "\t\tif (n.indexOf(OLD_PICKTIME_PREFIX) === 0) return 'PICKT' + n.slice(OLD_PICKTIME_PREFIX.length);\n"
+        "\t\treturn n;\n"
         "\t}\n\n"
         "\tasync function pickDevice(options) {", 1)
     rep("\t\t\t\t\t\tset('deviceName', known[i].name || get('deviceName', ''));",
@@ -764,7 +768,7 @@ def main() -> None:
         '\t\t\t<div class="hintline" style="line-height:1.75;">\n'
         '\t\t\t\t当前设备名 <b id="pt-name-cur"></b> 来自出厂默认地址（未单独写过 MAC），所有设备都长这样，'
         '多台放一起无法区分。点右侧按钮生成一条唯一地址并写入（0xE5 → flash 0x76000，回读校验后设备自动重启），'
-        '重启后名称变为 <code>PICKTIME_xxxxxx</code>，不再重复。\n'
+        '重启后名称变为 <code>PICKTxxxxxx</code>（例 <code>PICKT3A5C7E</code>），不再重复。\n'
         '\t\t\t</div>\n'
         '\t\t\t<div class="toolbar" style="margin-top:8px;">\n'
         '\t\t\t\t<button class="secondary" data-conn onclick="ptFixDefaultName()" disabled>一键生成唯一名称（写入 MAC 并重启）</button>\n'
@@ -775,7 +779,7 @@ def main() -> None:
     # ---------- 10. 改 MAC 卡片：随机唯一 / 出厂默认 ----------
     rep('\t\t\t\t\t<button class="ghost" type="button" onclick="macFillDefault()" title="填入固件在 MAC 被擦除时自动恢复的地址">填入默认</button>',
         '\t\t\t\t\t<button class="ghost" type="button" onclick="macRandom()" title="生成一条随机唯一的本地管理地址（回文结构，无论固件按原序/逆序落 flash，广播名后缀都唯一），避免多台设备同名">随机唯一</button>\n'
-        '\t\t\t\t\t<button class="ghost" type="button" onclick="macFillDefault()" title="填入出厂默认地址 A4:C1:38:03:02:01（广播名 PICKTIME_030201，未单独写 MAC 的设备都长这样，仅用于恢复默认）">填入出厂默认</button>', 1)
+        '\t\t\t\t\t<button class="ghost" type="button" onclick="macFillDefault()" title="填入出厂默认地址 A4:C1:38:03:02:01（广播名 PICKT030201，未单独写 MAC 的设备都长这样，仅用于恢复默认）">填入出厂默认</button>', 1)
 
     rep("\t\tfunction macFillDefault() {\n"
         "\t\t\tconst el = document.getElementById('new-mac');\n"
@@ -785,11 +789,12 @@ def main() -> None:
         "\t\t\tmacPreview();\n"
         "\t\t}\n",
         "\t\t// 出厂默认蓝牙地址：flash 模板 01 02 03 38 C1 A4（mac[0..5]），按广播顺序打印是\n"
-        "\t\t// A4:C1:38:03:02:01，固件生成的广播名是 PICKTIME_030201（mac[2]mac[1]mac[0]）。\n"
+        "\t\t// A4:C1:38:03:02:01，固件生成的广播名是 PICKT030201（mac[2]mac[1]mac[0]）。\n"
         "\t\t// 未单独写过 MAC 的设备全是这个值，所以需要给每台设备生成唯一地址。\n"
         "\t\tconst PT_DEFAULT_SUFFIXES = ['030201', '020301'];\n\n"
         "\t\tfunction ptNameSuffix(name) {\n"
-        "\t\t\tconst m = /^PICKTIME_([0-9A-Fa-f]{6})$/.exec(name || '');\n"
+        "\t\t\t// 新格式 PICKT030201；兼容旧固件广播的 PICKTIME_030201\n"
+        "\t\t\tconst m = /^(?:PICKTIME_|PICKT)([0-9A-Fa-f]{6})$/.exec(name || '');\n"
         "\t\t\treturn m ? m[1].toUpperCase() : '';\n"
         "\t\t}\n\n"
         "\t\tfunction ptIsDefaultName(name) {\n"
@@ -1035,7 +1040,8 @@ def main() -> None:
     rep("\t</script>\n</body>", "\t</script>\n" + TXT_JS + "</body>", 1)
 
     # ---------- 13. 残留检查 ----------
-    must_have = [BAIDU_ID, "PICKTIME_", "picktime 4.2", "window.PT", "pt420.", FW_PATH, FW_NAME,
+    must_have = [BAIDU_ID, "PICKT030201", "PICKT070208", "namePrefix: 'PICKT'", "广播名 = PICKT + 地址后 3 字节",
+                 "OLD_PICKTIME_PREFIX", "picktime 4.2", "window.PT", "pt420.", FW_PATH, FW_NAME,
                  "ptFixName", "ptCheckDefaultName", "macRandomBytes", "ptSendDefaultImg",
                  "ptEnsureScene5", "ptAutoSendDefaultImg", "ptScene5Busy", "setSceneDirect",
                  "PT_DEFAULT_IMG", "pt-name-alert", "A4:C1:38:03:02:01", "图片 / 品牌",
@@ -1066,13 +1072,13 @@ def main() -> None:
     out = text.replace("\n", "\r\n").encode("utf-8")
     DST.write_bytes(out)
 
-    print("[OK] 已生成 picktime 控制台（pt-4）")
+    print("[OK] 已生成 picktime 控制台（pt-5）")
     print(f"  输出 : {DST}")
     print(f"  大小 : {len(out)} 字节（原版 {len(raw)} 字节）")
     print(f"  行数 : {text.count(chr(10)) + 1}")
     print("  替换 : 标题 / NS(pt420.+旧键兜底) / window.PT / 统计(百度 %s, 删除 AdSense) / Logo PT / 标题 picktime 4.2" % BAIDU_ID)
-    print("  广播前缀 : PICKTIME_（扫描过滤、MAC 预览、提示与日志）")
-    print("  设备名归一 : 旧广播名缓存 -> PICKTIME_（字符码匹配，产物无旧品牌字面量）")
+    print("  广播名格式 : PICKT + MAC 后 3 字节（6 位，例 PICKT030201 / PICKT070208）；扫描过滤 namePrefix='PICKT'（兼容旧 PICKTIME_030201）")
+    print("  设备名归一 : 旧缓存名 WZBZ_xxxxxx / PICKTIME_xxxxxx -> PICKTxxxxxx（字符码匹配旧品牌，产物无旧品牌字面量）")
     print("  唯一名称 : 默认名检测横幅 + MAC 卡片「随机唯一」/「填入出厂默认」")
     print(f"  默认品牌图 : 内嵌 {DEFAULT_IMG.name}（{len(default_png)} B → base64 {len(default_b64)} 字符），含「载入默认品牌图」「一键写入默认图」")
     print("  场景 5 守护 : 点「5 图片 / 品牌」先读 0x0B：pic_ready=1 直接切页；pic_ready=0 自动写入 PICKTIME 品牌默认图后再停在场景 5（不再出现固件内置交流群页）")

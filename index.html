@@ -273,12 +273,13 @@
       <div class="note" style="margin-top:8px;">图片页新的默认画面（400×300 黑 / 白 / 红）：PICKTIME · 拾光签 + 主口号「拾一页光，写自己的字」+ 控制台二维码 → pt42.picktime.cc.cd；进入场景 5 且设备缓冲区无主机位图时由控制台自动写入</div>
     </div>
 
-    <div class="section-title">本次构建（固件 pt-1 · 控制台 pt-4）</div>
+    <div class="section-title">本次构建（固件 pt-1 · 控制台 pt-5）</div>
     <div class="callout">
       本镜像基于原版 <b>WZBZ v1.1.0（ABI 18）</b> 做二进制层品牌化：仅替换广播名格式串、静态广播名模板与构建日期，并同步迁移字符串、指针与镜像长度 / CRC 字段；<b>协议、命令集、ABI、UI 与全部功能均未改动</b>。<br>
-      · 广播名：<code>WZBZ_xxxxxx</code> → <code>PICKTIME_xxxxxx</code>（后 6 位为蓝牙地址后 3 字节，如 <code>PICKTIME_070208</code>）<br>
-      · 控制台 pt-2：标题 / Logo / 文案统一为 picktime，扫描过滤改按 <code>PICKTIME_</code> 前缀；移除 AdSense，百度统计换为 picktime 站点；设备名缓存归一、出厂默认名一键生成唯一 MAC、图片页内置 PICKTIME 品牌默认图<br>
+      · 广播名：<code>WZBZ_xxxxxx</code> → <code>PICKTIME_xxxxxx</code>（pt-1 镜像格式串；实机当前广播名 <code>PICKT030201</code>，控制台 pt-5 起统一按 <code>PICKT</code> + 6 位十六进制规则筛选与命名，同时兼容两种前缀）<br>
+      · 控制台 pt-2：标题 / Logo / 文案统一为 picktime，扫描过滤按广播名前缀（pt-5 统一为 <code>PICKT</code>）；移除 AdSense，百度统计换为 picktime 站点；设备名缓存归一、出厂默认名一键生成唯一 MAC、图片页内置 PICKTIME 品牌默认图<br>
       · 控制台 pt-3：新增<b>文字模式</b>——6 种版式（公告卡 / 文字卡 / 价签卡 / 金句横排 / 竖排古籍 / 大字单句）、7 款内置字体 + 系统兜底、本地字体导入、三色画布预览、保存 PNG、草稿自动保存；下发前自动检查并切到场景 5，复用既有传图通道（固件未改）<br>
+      · 控制台 pt-5：<b>命名规则统一为 PICKT + 6 位十六进制</b>（无下划线，如 <code>PICKT030201</code>）——扫描过滤改为 <code>namePrefix: 'PICKT'</code>，同时匹配新格式 <code>PICKT030201</code> 与旧固件 <code>PICKTIME_030201</code>，修复开启过滤后扫不到设备的问题；MAC 预览 / 改名确认 / 日志 / 出厂默认名检测 / 设备名归一（<code>WZBZ_xxxxxx</code>、<code>PICKTIME_xxxxxx</code> → <code>PICKTxxxxxx</code>）全部按新格式（固件未改）<br>
       · 控制台 pt-4：<b>场景 5 进入守护</b>——点「5 图片 / 品牌」先读 0x0B，缓冲里有主机位图（pic_ready=1）直接切页；没有（pic_ready=0）则自动写入 PICKTIME 品牌默认图并停在场景 5，不再显示固件内置的交流群二维码页；写图临时占用画布后原样还原；防连点；文字模式切页不触发默认图（固件未改）<br>
       · 镜像：<code>picktime-42-v1.1.0.bin</code>，141390 B（+22 B，用于存放加长后的广播名格式串），仍占 35 个 4 KB 扇区<br>
       · <b>已实机验证</b>：2026-12-25 BLE OTA 刷入后开机、界面、连接与传图正常
@@ -292,7 +293,7 @@
         <tr><td class="k">存储</td><td>板载 SPI Flash；运行镜像区 0x00000..0x3FFFF，0x40000 起为 OTA 暂存区；课程表与节日位图独立扇区保存</td></tr>
         <tr><td class="k">刷新</td><td>OTP 三色整刷 24~30 秒；真局刷约 1.7 秒、只刷黑面。时钟页每分钟局刷；整刷间隔 1~12 h 可配（默认 2 h），不刷时段内整刷与局刷全停。</td></tr>
         <tr><td class="k">走时</td><td>醒着用 16M 晶振、睡眠用 32K RC，两段 ppm 修正；0xE7 回包 bit7 标记开机后尚未对时。</td></tr>
-        <tr><td class="k">蓝牙</td><td>自定义 GATT，广播名 <code>PICKTIME_xxxxxx</code>，MTU 247（240 B/包），协议 ABI 18</td></tr>
+        <tr><td class="k">蓝牙</td><td>自定义 GATT，广播名 <code>PICKTxxxxxx</code>（如 <code>PICKT030201</code>；pt-1 镜像为 <code>PICKTIME_xxxxxx</code>），MTU 247（240 B/包），协议 ABI 18</td></tr>
         <tr><td class="k">当前版本</td><td>picktime v1.1.0（pt-1），镜像 141390 B，zlib CRC32 <code>0x8760A573</code>，SHA-256 <code>161ba820…2f65c1</code></td></tr>
       </tbody>
     </table>
@@ -302,7 +303,7 @@
       <div class="step">
         <div class="n">1</div>
         <h4>打开控制台并连上设备</h4>
-        <p>用 Chrome / Edge 通过 <code>http://localhost</code> 或 https 打开<a href="picktime-4.2.html">控制台</a>，点「连接设备」选中 <code>PICKTIME_xxxxxx</code>。无需安装 App。</p>
+        <p>用 Chrome / Edge 通过 <code>http://localhost</code> 或 https 打开<a href="picktime-4.2.html">控制台</a>，点「连接设备」选中 <code>PICKTxxxxxx</code>（如 <code>PICKT030201</code>；旧固件 <code>PICKTIME_xxxxxx</code> 同样能列出）。无需安装 App。</p>
       </div>
       <div class="step">
         <div class="n">2</div>
@@ -362,7 +363,7 @@
           页面侧栏的「返回下载介绍页」可回到这里。
         </p>
         <div class="dl-meta">
-          <span class="dl-tag">pt-4</span>
+          <span class="dl-tag">pt-5</span>
           <span class="dl-tag">Web Bluetooth</span>
           <span class="dl-tag">无需安装</span>
         </div>
@@ -381,6 +382,11 @@
       </thead>
       <tbody>
         <tr>
+          <td class="name">控制台 pt-5</td>
+          <td class="k">2026-12-26</td>
+          <td>命名规则与扫描筛选统一为 <b>PICKT + 6 位十六进制（无下划线）</b>：实机广播名 <code>PICKT030201</code>，上一版过滤写成 <code>namePrefix: 'PICKTIME_'</code> 导致列表扫不到设备。现扫描过滤改 <code>namePrefix: 'PICKT'</code>（前缀匹配，同时命中 <code>PICKT030201</code> 与旧固件 <code>PICKTIME_030201</code>；勾「全部」仍不过滤）；MAC 预览/改名确认/日志（例 <code>AA:BB:20:07:02:08</code> → <code>PICKT070208</code>、出厂默认 → <code>PICKT030201</code>）；出厂默认名检测识别 <code>PICKT</code> 与旧 <code>PICKTIME_</code> 前缀；设备名归一将旧品牌与 <code>PICKTIME_</code> 前缀都归到 <code>PICKTxxxxxx</code>。固件未改（仍 pt-1）。</td>
+        </tr>
+        <tr>
           <td class="name">控制台 pt-4</td>
           <td class="k">2026-12-26</td>
           <td>修复实机反馈「点 5 图片 / 品牌仍出现旧交流群二维码页」：反汇编确认固件内置整页加群码（WECHAT 文案 + QR 矩阵 + 绘制回调），只在帧缓冲没有主机位图（0x0B 的 <code>pic_ready=0</code>）时画出来，且主机位图不常驻。现进入场景 5 前先读 0x0B：已有主机位图（<code>pic_ready=1</code>）→ 直接切页保留上次的图；没有 → 自动写入 PICKTIME 品牌默认图并停在场景 5（传图后若未停在 5 补发 0xE1 05）；写入后画布与抖动设置原样还原；连点只处理一次；文字模式下发前的切页走普通 0xE1，不触发默认图。固件未改（仍 pt-1）。</td>
@@ -393,7 +399,7 @@
         <tr>
           <td class="name">控制台 pt-2</td>
           <td class="k">2026-12-25</td>
-          <td>修复 OTA 实机反馈的三处问题：① 设备名缓存归一（系统/浏览器仍报旧广播名时，日志与界面按 <code>PICKTIME_</code> 显示并注明来源）；② 出厂默认名（<code>PICKTIME_030201</code>）检测横幅 + 一键生成唯一 MAC（0xE5 写 0x76000 并重启），MAC 卡片新增「随机唯一」、更正「填入出厂默认」为 <code>A4:C1:38:03:02:01</code>；③ 图片页内置 PICKTIME 品牌默认图（400×300 三色，含拾光签主口号与控制台二维码），支持「载入默认品牌图」「一键写入默认图」，场景 5 更名为「图片 / 品牌」。固件镜像未改（仍 pt-1）。</td>
+          <td>修复 OTA 实机反馈的三处问题：① 设备名缓存归一（系统/浏览器仍报旧广播名时，日志与界面按本品牌前缀显示并注明来源；pt-5 起统一为 <code>PICKT</code>）；② 出厂默认名（现 <code>PICKT030201</code>，pt-5 兼容旧 <code>PICKTIME_030201</code>）检测横幅 + 一键生成唯一 MAC（0xE5 写 0x76000 并重启），MAC 卡片新增「随机唯一」、更正「填入出厂默认」为 <code>A4:C1:38:03:02:01</code>；③ 图片页内置 PICKTIME 品牌默认图（400×300 三色，含拾光签主口号与控制台二维码），支持「载入默认品牌图」「一键写入默认图」，场景 5 更名为「图片 / 品牌」。固件镜像未改（仍 pt-1）。</td>
         </tr>
         <tr>
           <td class="name">pt-1 / v1.1.0</td>
