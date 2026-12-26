@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""picktime 4.2 控制台构建脚本（pt-3）
+"""picktime 4.2 控制台构建脚本（pt-4）
 
 输入: build/reference/tlsr8359.html（原版单文件控制台，只读参考）
       assets/picktime-default-400x300.png（PICKTIME 品牌默认图，build_default_image.py 生成）
@@ -13,6 +13,9 @@
      （旧前缀用字符码拼出，产物里不出现旧品牌字面量）
   3. 唯一名称：识别出厂默认名（PICKTIME_030201），一键生成随机 MAC（0xE5 写 0x76000 并重启）
   4. 图片页默认图：内嵌 PICKTIME 品牌默认图（400×300 三色），可「载入默认品牌图」/「一键写入默认图」
+  4b. 场景 5 进入守护（pt-4）：固件只在 epd_buffer 还留着主机位图（0x0B 的 pic_ready=1）时
+     显示主机图，否则切到场景 5 会画它内置的交流群二维码页。点「5 图片 / 品牌」时先读 0x0B：
+     pic_ready=1 直接切页保留上次的图；pic_ready=0 则先写入 PICKTIME 品牌默认图再停在场景 5
   5. 文字模式（pt-3）：复刻 2.13 控制台的【文字模式】——浏览器把标题 / 正文 / 底文渲染成
      400×300 三色位图（6 款版式、7 款外部字体 + 系统兜底、本地导入字体、保存 PNG、草稿），
      写入既有 #canvas 后走既有 sendimg() 下发；下发前先读 0x0B 确认屏幕在场景 5。
@@ -32,7 +35,7 @@ BAIDU_ID = "81dde4c2d5ad6f29bb5b2018fbd5cffc"
 OLD_BAIDU_ID = "7331184a3c570641dee9ef87b68c54be"
 FW_NAME = "picktime-42-v1.1.0.bin"
 FW_PATH = f"firmware/{FW_NAME}"
-CONSOLE_STAMP = "pt-3 · 2026-12-26"
+CONSOLE_STAMP = "pt-4 · 2026-12-26"
 
 # ---------- 文字模式（第 14 段）素材：参考 2.13 控制台【文字模式】，适配 400×300 横屏 ----------
 FONT_DIR = HERE.parent / "fonts"
@@ -581,9 +584,9 @@ TXT_JS = r'''	<script>
 	        + '文字图要显示在屏幕上，需要先把设备切到场景 5（切页整刷约 20 秒），再传图刷新约 15~40 秒。\n\n'
 	        + '现在切换并继续下发？');
 	      if (!ok) return false;
-	      addLog('文字模式：先切到场景 5「图片 / 品牌」…', 'up', 'img');
-	      await setScene(5);
-	      return true;
+addLog('文字模式：先切到场景 5「图片 / 品牌」…（走 setSceneDirect，只切页不触发品牌默认图，切完立刻下发文字图）', 'up', 'img');
+      await setSceneDirect(5);
+      return true;
 	    }
 
 	    async function send() {
@@ -717,7 +720,7 @@ def main() -> None:
         "给每台设备点「随机唯一」写一条不重复的地址即可。")
     # 6.4 场景 5（图片页）：默认交流群二维码 -> PICKTIME 品牌图
     rep('<button data-conn onclick="setScene(5)" disabled title="图片页（默认交流群二维码）；传图后会一直保持这张图"><b>5</b><span>图片 / 加群</span></button>',
-        '<button data-conn onclick="setScene(5)" disabled title="图片页（默认 PICKTIME 品牌图，可在图片页「一键写入默认图」；传图后会一直保持这张图）"><b>5</b><span>图片 / 品牌</span></button>')
+        '<button data-conn onclick="setScene(5)" disabled title="图片页：缓冲区已有主机位图（pic_ready=1）时直接显示上次的图；没有则自动写入 PICKTIME 品牌默认图（不会再显示固件内置交流群页）"><b>5</b><span>图片 / 品牌</span></button>')
     rep("\t\t//   4 countdown   | 5 picture / 交流群 QR | 6 OTA",
         "\t\t//   4 countdown   | 5 picture / PICKTIME brand card | 6 OTA")
     rep("\t\tconst SCENE_NAMES = ['设备信息', '时钟', '月历', '课程表', '倒计时', '图片 / 加群', 'OTA'];",
@@ -851,16 +854,18 @@ def main() -> None:
         '\t\t\t\t<div class="toolbar" style="flex-wrap:wrap;gap:8px;">\n'
         '\t\t\t\t\t<input type="file" id="image_file" onchange="update_image()" accept=".png,.jpg,.bmp,.webp,.gif">\n'
         '\t\t\t\t\t<button class="ghost sm" type="button" onclick="ptLoadDefaultImg()" title="品牌默认画面：PICKTIME / 拾光签 + 控制台二维码（400×300 三色），取代旧的交流群二维码">载入默认品牌图</button>\n'
-        '\t\t\t\t\t<button class="secondary" type="button" data-conn onclick="ptSendDefaultImg()" disabled title="载入品牌默认图并立即传到设备（刷新约 15~40 秒，之后会一直保持）">一键写入默认图</button>\n'
+        '\t\t\t\t\t<button class="secondary" type="button" data-conn onclick="ptSendDefaultImg()" disabled title="载入品牌默认图并立即传到设备（刷新约 15~40 秒）；图片页缓冲区没有主机位图时，点顶部「5 图片 / 品牌」也会自动写入">一键写入默认图</button>\n'
         '\t\t\t\t</div>', 1)
 
     rep("\t\tfunction update_image() {\n"
         "\t\t\tconst fileInput = document.getElementById('image_file');",
         "\t\t// ---- PICKTIME 品牌默认图（图片 / 品牌页）----\n"
         "\t\t// 400×300 严格三色（黑 / 白 / 红），由 build/build_default_image.py 生成后内嵌；\n"
-        "\t\t// 用来取代设备图片页原来的交流群二维码，推一次后设备会一直保持这张图。\n"
+        "\t\t// 用来取代设备图片页原来的交流群二维码页。固件只在 epd_buffer 还留着主机位图\n"
+        "\t\t// （0x0B 的 pic_ready=1）时显示主机图，否则画内置页，所以 pt-4 在进入场景 5 时\n"
+        "\t\t// 会先读 0x0B：无主机位图就自动写入本图（见 ptEnsureScene5）。\n"
         f"\t\tconst PT_DEFAULT_IMG = 'data:image/png;base64,{default_b64}';\n\n"
-        "\t\tfunction ptLoadDefaultImg(onDone) {\n"
+        "\t\tfunction ptLoadDefaultImg(onDone, onErr) {\n"
         "\t\t\tconst canvas = document.getElementById('canvas');\n"
         "\t\t\tconst ctx = canvas.getContext('2d');\n"
         "\t\t\tconst img = new Image();\n"
@@ -877,19 +882,137 @@ def main() -> None:
         "\t\t\t\tif (onDone) onDone();\n"
         "\t\t\t\telse addLog('已载入 PICKTIME 品牌默认图（400×300 黑/白/红）；点「立即传图（流式）」下发，传完后设备会一直保持这张图', 'ok', 'img');\n"
         "\t\t\t};\n"
-        "\t\t\timg.onerror = function () { addLog('品牌默认图载入失败：页面内嵌图片无法解码', 'err', 'img'); };\n"
+        "\t\t\timg.onerror = function () { addLog('品牌默认图载入失败：页面内嵌图片无法解码', 'err', 'img'); if (onErr) onErr(); };\n"
         "\t\t\timg.src = PT_DEFAULT_IMG;\n"
         "\t\t}\n\n"
         "\t\tasync function ptSendDefaultImg() {\n"
-        "\t\t\tif (!confirm('把 PICKTIME 品牌默认图写入设备？\\n\\n会覆盖设备图片页当前内容（原交流群二维码），刷新约 15~40 秒；之后设备会一直保持这张图。')) return;\n"
+        "\t\t\tif (!confirm('把 PICKTIME 品牌默认图写入设备？\\n\\n会覆盖设备图片页当前内容（原交流群二维码页），刷新约 15~40 秒。\\n离开图片页或重启后缓冲区若已没有主机位图，点「5 图片 / 品牌」会自动重新写入本图。')) return;\n"
         "\t\t\tptLoadDefaultImg(async function () {\n"
         "\t\t\t\taddLog('品牌默认图已载入画布，开始下发 400×300 三色位图', 'ok', 'img');\n"
         "\t\t\t\tawait sendimg();\n"
-        "\t\t\t\taddLog('品牌默认图已下发；若屏幕还停在别的界面，点「界面切换 → 5 图片 / 品牌」即可显示', 'ok', 'img');\n"
+        "\t\t\t\taddLog('品牌默认图已下发；若屏幕还停在别的界面，点「界面切换 → 5 图片 / 品牌」即可显示（此时已有主机位图，直接切页）', 'ok', 'img');\n"
         "\t\t\t});\n"
+        "\t\t}\n\n"
+        "\t\t// ---- 场景 5「图片 / 品牌」进入守护（pt-4）----\n"
+        "\t\t// 现象：点「5 图片 / 品牌」却显示固件内置的交流群二维码页。原因：固件的图片页只在\n"
+        "\t\t// epd_buffer 里还留着主机位图（0x0B 的 pic_ready=1）时显示主机图；没有主机位图时\n"
+        "\t\t// （刚连上 / 刚从别的场景切过来 / 重启后）它自己画内置加群页。\n"
+        "\t\t// 处理：进入 5 之前先读 0x0B ——\n"
+        "\t\t//   pic_ready=1 → 直接切页（保留用户上次推的照片 / 文字图）；\n"
+        "\t\t//   pic_ready=0 → 先把 PICKTIME 品牌默认图写入设备并刷新，再确认屏幕停在场景 5。\n"
+        "\t\tlet ptScene5Busy = false;\n\n"
+        "\t\tfunction ptCanvasSnapshot() {\n"
+        "\t\t\t// 自动写默认图会临时借用 #canvas 生成位图；先存一份用户画布，写完还回去。\n"
+        "\t\t\ttry {\n"
+        "\t\t\t\tconst c = document.getElementById('canvas');\n"
+        "\t\t\t\tconst sel = document.getElementById('dithering');\n"
+        "\t\t\t\treturn { url: c.toDataURL('image/png'), dither: sel ? sel.value : null };\n"
+        "\t\t\t} catch (e) { return null; }\n"
+        "\t\t}\n\n"
+        "\t\tasync function ptRestoreCanvas(snap) {\n"
+        "\t\t\tif (!snap) return;\n"
+        "\t\t\ttry {\n"
+        "\t\t\t\tawait new Promise(function (resolve) {\n"
+        "\t\t\t\t\tconst img = new Image();\n"
+        "\t\t\t\t\timg.onload = img.onerror = function () {\n"
+        "\t\t\t\t\t\tconst c = document.getElementById('canvas');\n"
+        "\t\t\t\t\t\tconst ctx = c.getContext('2d');\n"
+        "\t\t\t\t\t\tctx.save();\n"
+        "\t\t\t\t\t\tctx.imageSmoothingEnabled = false;\n"
+        "\t\t\t\t\t\tctx.fillStyle = '#fff';\n"
+        "\t\t\t\t\t\tctx.fillRect(0, 0, c.width, c.height);\n"
+        "\t\t\t\t\t\tctx.drawImage(img, 0, 0, c.width, c.height);\n"
+        "\t\t\t\t\t\tctx.restore();\n"
+        "\t\t\t\t\t\tconst sel = document.getElementById('dithering');\n"
+        "\t\t\t\t\t\tif (sel && snap.dither) sel.value = snap.dither;\n"
+        "\t\t\t\t\t\tresolve();\n"
+        "\t\t\t\t\t};\n"
+        "\t\t\t\t\timg.src = snap.url;\n"
+        "\t\t\t\t});\n"
+        "\t\t\t} catch (e) { /* 还原失败不影响设备 */ }\n"
+        "\t\t}\n\n"
+        "\t\tasync function ptAutoSendDefaultImg() {\n"
+        "\t\t\tconst snap = ptCanvasSnapshot();\n"
+        "\t\t\tawait new Promise(function (resolve, reject) {\n"
+        "\t\t\t\tptLoadDefaultImg(async function () {\n"
+        "\t\t\t\t\taddLog('已载入 PICKTIME 品牌默认图（400×300 三色），开始写入设备（约 15~40 秒）…', 'ok', 'img');\n"
+        "\t\t\t\t\tawait sendimg();\n"
+        "\t\t\t\t\tresolve();\n"
+        "\t\t\t\t}, function () { reject(new Error('品牌默认图解码失败')); });\n"
+        "\t\t\t});\n"
+        "\t\t\tawait ptRestoreCanvas(snap);\n"
+        "\t\t}\n\n"
+        "\t\t// 返回值：'busy' 正在写入 | 'done' 已写入并停在场景 5 | 'abort' 写入后状态异常、不切页\n"
+        "\t\t//         false 无需自动写入（已有主机位图或读不到状态），继续普通 setSceneDirect\n"
+        "\t\tasync function ptEnsureScene5() {\n"
+        "\t\t\tif (ptScene5Busy) {\n"
+        "\t\t\t\taddLog('图片页处理中（正在写入品牌默认图），请稍候…', 'warn', 'img');\n"
+        "\t\t\t\treturn 'busy';\n"
+        "\t\t\t}\n"
+        "\t\t\tptScene5Busy = true;\n"
+        "\t\t\ttry {\n"
+        "\t\t\t\tlet st = null;\n"
+        "\t\t\t\ttry { st = await readStatusOnce(8000, true); } catch (e) { st = null; }\n"
+        "\t\t\t\tif (!st || typeof st.picReady === 'undefined') {\n"
+        "\t\t\t\t\taddLog('读不到 0x0B 状态（pic_ready 未知）：按普通切页处理；若屏幕出现固件内置交流群页，请到「图片与画布」点「一键写入默认图」覆盖', 'warn', 'img');\n"
+        "\t\t\t\t\treturn false;\n"
+        "\t\t\t\t}\n"
+        "\t\t\t\tif (st.picReady === 1) {\n"
+        "\t\t\t\t\taddLog(`图片缓冲区里已有主机位图（pic_ready=1，当前场景 ${st.scene}）：直接切到场景 5，显示上次写入的图`, 'ok', 'img');\n"
+        "\t\t\t\t\treturn false;\n"
+        "\t\t\t\t}\n"
+        "\t\t\t\t// pic_ready=0：不能先发 0xE1 05（那会画出固件内置的交流群二维码页），先写品牌默认图。\n"
+        "\t\t\t\taddLog('图片缓冲区里没有主机位图（pic_ready=0）：固件会画它内置的交流群二维码页，改为自动写入 PICKTIME 品牌默认图…', 'ok', 'img');\n"
+        "\t\t\t\tawait ptAutoSendDefaultImg();\n"
+        "\t\t\t\tlet st2 = null;\n"
+        "\t\t\t\ttry { st2 = await readStatusOnce(8000, true); } catch (e) { st2 = null; }\n"
+        "\t\t\t\tif (st2 && st2.picReady === 0) {\n"
+        "\t\t\t\t\taddLog('品牌默认图写入后 pic_ready 仍为 0（传图未完成），已放弃切页以免显示固件内置交流群页；请检查连接后在「图片与画布」重新「一键写入默认图」', 'err', 'img');\n"
+        "\t\t\t\t\treturn 'abort';\n"
+        "\t\t\t\t}\n"
+        "\t\t\t\tif (st2 && st2.scene === 5) {\n"
+        "\t\t\t\t\taddLog('品牌默认图已写入，屏幕已在场景 5「图片 / 品牌」并显示 PICKTIME 品牌页', 'ok', 'img');\n"
+        "\t\t\t\t\treturn 'done';\n"
+        "\t\t\t\t}\n"
+        "\t\t\t\t// 传图后屏幕还停在别的场景：补发 0xE1 05（此时有主机位图，固件显示主机图而不再画内置页）\n"
+        "\t\t\t\taddLog(`传图后设备场景为 ${st2 ? st2.scene : '未知'}，补发 0xE1 0x05 切到「图片 / 品牌」…`, 'up', 'time');\n"
+        "\t\t\t\tif (await bleWrite(0xE1, [5])) {\n"
+        "\t\t\t\t\tawait waitRepaint('切到「图片 / 品牌」', 22);\n"
+        "\t\t\t\t\taddLog('已切到场景 5「图片 / 品牌」：显示 PICKTIME 品牌默认图', 'ok', 'img');\n"
+        "\t\t\t\t}\n"
+        "\t\t\t\treturn 'done';\n"
+        "\t\t\t} finally {\n"
+        "\t\t\t\tptScene5Busy = false;\n"
+        "\t\t\t}\n"
         "\t\t}\n\n"
         "\t\tfunction update_image() {\n"
         "\t\t\tconst fileInput = document.getElementById('image_file');", 1)
+
+    # ---------- 11b. 场景 5 进入守护（pt-4）：setScene(5) 先查 pic_ready，无主机位图则写品牌默认图 ----------
+    rep("\t\tasync function setScene(n) {\n"
+        "\t\t\taddLog(`切界面 0xE1 0x0${n} → ${SCENE_NAMES[n]}`, 'up', 'time');\n"
+        "\t\t\tif (!(await bleWrite(0xE1, [n]))) return;\n",
+        "\t\t// 切页入口：场景 5「图片 / 品牌」特殊处理（pt-4）——\n"
+        "\t\t// 固件只在 epd_buffer 还留着主机位图（0x0B 的 pic_ready=1）时显示主机图；\n"
+        "\t\t// 没有主机位图时切到 5 会画它内置的交流群二维码页（这就是「点了 5 还是出现\n"
+        "\t\t// 加群页」的原因）。所以这里先问 0x0B：有图直接切，没图先写 PICKTIME 品牌默认图。\n"
+        "\t\tasync function setScene(n) {\n"
+        "\t\t\tif (n === 5) {\n"
+        "\t\t\t\tlet r = false;\n"
+        "\t\t\t\ttry { r = await ptEnsureScene5(); }\n"
+        "\t\t\t\tcatch (e) {\n"
+        "\t\t\t\t\taddLog(`图片页自动写入品牌默认图失败：${(e && e.message) || e}；已中止切页（避免显示固件内置交流群页）。可到「图片与画布」点「一键写入默认图」重试`, 'err', 'img');\n"
+        "\t\t\t\t\treturn;\n"
+        "\t\t\t\t}\n"
+        "\t\t\t\tif (r === 'busy' || r === 'done' || r === 'abort') return;\n"
+        "\t\t\t}\n"
+        "\t\t\tawait setSceneDirect(n);\n"
+        "\t\t}\n\n"
+        "\t\t// 普通切页（原 setScene 实现）：只发 0xE1 <scene>。\n"
+        "\t\t// 文字模式下发前的切页直接调它，不触发品牌默认图写入（切完马上会推文字图）。\n"
+        "\t\tasync function setSceneDirect(n) {\n"
+        "\t\t\taddLog(`切界面 0xE1 0x0${n} → ${SCENE_NAMES[n]}`, 'up', 'time');\n"
+        "\t\t\tif (!(await bleWrite(0xE1, [n]))) return;\n", 1)
 
     # ---------- 12. 其余标识符 ----------
     # window.BLZ / BLZ.xxx -> window.PT / PT.xxx
@@ -914,6 +1037,7 @@ def main() -> None:
     # ---------- 13. 残留检查 ----------
     must_have = [BAIDU_ID, "PICKTIME_", "picktime 4.2", "window.PT", "pt420.", FW_PATH, FW_NAME,
                  "ptFixName", "ptCheckDefaultName", "macRandomBytes", "ptSendDefaultImg",
+                 "ptEnsureScene5", "ptAutoSendDefaultImg", "ptScene5Busy", "setSceneDirect",
                  "PT_DEFAULT_IMG", "pt-name-alert", "A4:C1:38:03:02:01", "图片 / 品牌",
                  "ptTxtDraw", "ptTxtSend", "ptTxtEnsureScene", "ptTxtSavePng", "PT_TXT_TPL",
                  'data-panel="text"', "ptTxt_preview", "fonts/bzwenkai.woff2", "价签卡",
@@ -942,7 +1066,7 @@ def main() -> None:
     out = text.replace("\n", "\r\n").encode("utf-8")
     DST.write_bytes(out)
 
-    print("[OK] 已生成 picktime 控制台（pt-3）")
+    print("[OK] 已生成 picktime 控制台（pt-4）")
     print(f"  输出 : {DST}")
     print(f"  大小 : {len(out)} 字节（原版 {len(raw)} 字节）")
     print(f"  行数 : {text.count(chr(10)) + 1}")
@@ -951,6 +1075,7 @@ def main() -> None:
     print("  设备名归一 : 旧广播名缓存 -> PICKTIME_（字符码匹配，产物无旧品牌字面量）")
     print("  唯一名称 : 默认名检测横幅 + MAC 卡片「随机唯一」/「填入出厂默认」")
     print(f"  默认品牌图 : 内嵌 {DEFAULT_IMG.name}（{len(default_png)} B → base64 {len(default_b64)} 字符），含「载入默认品牌图」「一键写入默认图」")
+    print("  场景 5 守护 : 点「5 图片 / 品牌」先读 0x0B：pic_ready=1 直接切页；pic_ready=0 自动写入 PICKTIME 品牌默认图后再停在场景 5（不再出现固件内置交流群页）")
     print(f"  文字模式 : 6 版式（公告卡 / 文字卡 / 价签卡 / 金句横排 / 竖排古籍 / 大字单句）· {len(FONT_FILES)} 款字体 + 系统兜底（fonts/ {font_bytes} B）· 本地导入 · 保存 PNG · 场景 5 检查 · 草稿")
     print(f"  内置镜像 : {FW_PATH}")
 

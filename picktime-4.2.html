@@ -1819,7 +1819,7 @@ function intToHex(intIn, bytes=4) {
 		<div class="logo">PT</div>
 		<div>
 			<h1>picktime 4.2</h1>
-			<p>三色电子纸控制台 · <span id="pagestamp" title="页面版本。如果和设备上刚改的对不上，说明浏览器用的是缓存的旧页面：Ctrl+Shift+R 强制刷新">pt-3 · 2026-12-26</span></p>
+			<p>三色电子纸控制台 · <span id="pagestamp" title="页面版本。如果和设备上刚改的对不上，说明浏览器用的是缓存的旧页面：Ctrl+Shift+R 强制刷新">pt-4 · 2026-12-26</span></p>
 		</div>
 	</div>
 	<div class="tb-conn">
@@ -1939,7 +1939,7 @@ function intToHex(intIn, bytes=4) {
 				<button data-conn onclick="setScene(2)" disabled><b>2</b><span>月历</span></button>
 				<button data-conn onclick="setScene(3)" disabled title="课程表：整页由网页渲染，今天那一列转红字"><b>3</b><span>课程表</span></button>
 				<button data-conn onclick="setScene(4)" disabled><b>4</b><span>倒计时</span></button>
-				<button data-conn onclick="setScene(5)" disabled title="图片页（默认 PICKTIME 品牌图，可在图片页「一键写入默认图」；传图后会一直保持这张图）"><b>5</b><span>图片 / 品牌</span></button>
+				<button data-conn onclick="setScene(5)" disabled title="图片页：缓冲区已有主机位图（pic_ready=1）时直接显示上次的图；没有则自动写入 PICKTIME 品牌默认图（不会再显示固件内置交流群页）"><b>5</b><span>图片 / 品牌</span></button>
 			</div>
 			<div class="toolbar" style="margin-top:10px">
 				<button class="secondary" style="flex:1 1 auto" data-conn onclick="repaint()" disabled>重绘当前页 0xE2</button>
@@ -1975,7 +1975,7 @@ function intToHex(intIn, bytes=4) {
 				<div class="toolbar" style="flex-wrap:wrap;gap:8px;">
 					<input type="file" id="image_file" onchange="update_image()" accept=".png,.jpg,.bmp,.webp,.gif">
 					<button class="ghost sm" type="button" onclick="ptLoadDefaultImg()" title="品牌默认画面：PICKTIME / 拾光签 + 控制台二维码（400×300 三色），取代旧的交流群二维码">载入默认品牌图</button>
-					<button class="secondary" type="button" data-conn onclick="ptSendDefaultImg()" disabled title="载入品牌默认图并立即传到设备（刷新约 15~40 秒，之后会一直保持）">一键写入默认图</button>
+					<button class="secondary" type="button" data-conn onclick="ptSendDefaultImg()" disabled title="载入品牌默认图并立即传到设备（刷新约 15~40 秒）；图片页缓冲区没有主机位图时，点顶部「5 图片 / 品牌」也会自动写入">一键写入默认图</button>
 				</div>
 				<div class="toolbar" style="margin-top:10px">
 					<label>抖动
@@ -4305,7 +4305,26 @@ function intToHex(intIn, bytes=4) {
 			await readDeviceTime();
 		}
 
+		// 切页入口：场景 5「图片 / 品牌」特殊处理（pt-4）——
+		// 固件只在 epd_buffer 还留着主机位图（0x0B 的 pic_ready=1）时显示主机图；
+		// 没有主机位图时切到 5 会画它内置的交流群二维码页（这就是「点了 5 还是出现
+		// 加群页」的原因）。所以这里先问 0x0B：有图直接切，没图先写 PICKTIME 品牌默认图。
 		async function setScene(n) {
+			if (n === 5) {
+				let r = false;
+				try { r = await ptEnsureScene5(); }
+				catch (e) {
+					addLog(`图片页自动写入品牌默认图失败：${(e && e.message) || e}；已中止切页（避免显示固件内置交流群页）。可到「图片与画布」点「一键写入默认图」重试`, 'err', 'img');
+					return;
+				}
+				if (r === 'busy' || r === 'done' || r === 'abort') return;
+			}
+			await setSceneDirect(n);
+		}
+
+		// 普通切页（原 setScene 实现）：只发 0xE1 <scene>。
+		// 文字模式下发前的切页直接调它，不触发品牌默认图写入（切完马上会推文字图）。
+		async function setSceneDirect(n) {
 			addLog(`切界面 0xE1 0x0${n} → ${SCENE_NAMES[n]}`, 'up', 'time');
 			if (!(await bleWrite(0xE1, [n]))) return;
 			// Remember the choice but never replay it on connect: that would
@@ -5037,10 +5056,12 @@ function intToHex(intIn, bytes=4) {
 
 		// ---- PICKTIME 品牌默认图（图片 / 品牌页）----
 		// 400×300 严格三色（黑 / 白 / 红），由 build/build_default_image.py 生成后内嵌；
-		// 用来取代设备图片页原来的交流群二维码，推一次后设备会一直保持这张图。
+		// 用来取代设备图片页原来的交流群二维码页。固件只在 epd_buffer 还留着主机位图
+		// （0x0B 的 pic_ready=1）时显示主机图，否则画内置页，所以 pt-4 在进入场景 5 时
+		// 会先读 0x0B：无主机位图就自动写入本图（见 ptEnsureScene5）。
 		const PT_DEFAULT_IMG = 'data:image/png;base64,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';
 
-		function ptLoadDefaultImg(onDone) {
+		function ptLoadDefaultImg(onDone, onErr) {
 			const canvas = document.getElementById('canvas');
 			const ctx = canvas.getContext('2d');
 			const img = new Image();
@@ -5057,17 +5078,114 @@ function intToHex(intIn, bytes=4) {
 				if (onDone) onDone();
 				else addLog('已载入 PICKTIME 品牌默认图（400×300 黑/白/红）；点「立即传图（流式）」下发，传完后设备会一直保持这张图', 'ok', 'img');
 			};
-			img.onerror = function () { addLog('品牌默认图载入失败：页面内嵌图片无法解码', 'err', 'img'); };
+			img.onerror = function () { addLog('品牌默认图载入失败：页面内嵌图片无法解码', 'err', 'img'); if (onErr) onErr(); };
 			img.src = PT_DEFAULT_IMG;
 		}
 
 		async function ptSendDefaultImg() {
-			if (!confirm('把 PICKTIME 品牌默认图写入设备？\n\n会覆盖设备图片页当前内容（原交流群二维码），刷新约 15~40 秒；之后设备会一直保持这张图。')) return;
+			if (!confirm('把 PICKTIME 品牌默认图写入设备？\n\n会覆盖设备图片页当前内容（原交流群二维码页），刷新约 15~40 秒。\n离开图片页或重启后缓冲区若已没有主机位图，点「5 图片 / 品牌」会自动重新写入本图。')) return;
 			ptLoadDefaultImg(async function () {
 				addLog('品牌默认图已载入画布，开始下发 400×300 三色位图', 'ok', 'img');
 				await sendimg();
-				addLog('品牌默认图已下发；若屏幕还停在别的界面，点「界面切换 → 5 图片 / 品牌」即可显示', 'ok', 'img');
+				addLog('品牌默认图已下发；若屏幕还停在别的界面，点「界面切换 → 5 图片 / 品牌」即可显示（此时已有主机位图，直接切页）', 'ok', 'img');
 			});
+		}
+
+		// ---- 场景 5「图片 / 品牌」进入守护（pt-4）----
+		// 现象：点「5 图片 / 品牌」却显示固件内置的交流群二维码页。原因：固件的图片页只在
+		// epd_buffer 里还留着主机位图（0x0B 的 pic_ready=1）时显示主机图；没有主机位图时
+		// （刚连上 / 刚从别的场景切过来 / 重启后）它自己画内置加群页。
+		// 处理：进入 5 之前先读 0x0B ——
+		//   pic_ready=1 → 直接切页（保留用户上次推的照片 / 文字图）；
+		//   pic_ready=0 → 先把 PICKTIME 品牌默认图写入设备并刷新，再确认屏幕停在场景 5。
+		let ptScene5Busy = false;
+
+		function ptCanvasSnapshot() {
+			// 自动写默认图会临时借用 #canvas 生成位图；先存一份用户画布，写完还回去。
+			try {
+				const c = document.getElementById('canvas');
+				const sel = document.getElementById('dithering');
+				return { url: c.toDataURL('image/png'), dither: sel ? sel.value : null };
+			} catch (e) { return null; }
+		}
+
+		async function ptRestoreCanvas(snap) {
+			if (!snap) return;
+			try {
+				await new Promise(function (resolve) {
+					const img = new Image();
+					img.onload = img.onerror = function () {
+						const c = document.getElementById('canvas');
+						const ctx = c.getContext('2d');
+						ctx.save();
+						ctx.imageSmoothingEnabled = false;
+						ctx.fillStyle = '#fff';
+						ctx.fillRect(0, 0, c.width, c.height);
+						ctx.drawImage(img, 0, 0, c.width, c.height);
+						ctx.restore();
+						const sel = document.getElementById('dithering');
+						if (sel && snap.dither) sel.value = snap.dither;
+						resolve();
+					};
+					img.src = snap.url;
+				});
+			} catch (e) { /* 还原失败不影响设备 */ }
+		}
+
+		async function ptAutoSendDefaultImg() {
+			const snap = ptCanvasSnapshot();
+			await new Promise(function (resolve, reject) {
+				ptLoadDefaultImg(async function () {
+					addLog('已载入 PICKTIME 品牌默认图（400×300 三色），开始写入设备（约 15~40 秒）…', 'ok', 'img');
+					await sendimg();
+					resolve();
+				}, function () { reject(new Error('品牌默认图解码失败')); });
+			});
+			await ptRestoreCanvas(snap);
+		}
+
+		// 返回值：'busy' 正在写入 | 'done' 已写入并停在场景 5 | 'abort' 写入后状态异常、不切页
+		//         false 无需自动写入（已有主机位图或读不到状态），继续普通 setSceneDirect
+		async function ptEnsureScene5() {
+			if (ptScene5Busy) {
+				addLog('图片页处理中（正在写入品牌默认图），请稍候…', 'warn', 'img');
+				return 'busy';
+			}
+			ptScene5Busy = true;
+			try {
+				let st = null;
+				try { st = await readStatusOnce(8000, true); } catch (e) { st = null; }
+				if (!st || typeof st.picReady === 'undefined') {
+					addLog('读不到 0x0B 状态（pic_ready 未知）：按普通切页处理；若屏幕出现固件内置交流群页，请到「图片与画布」点「一键写入默认图」覆盖', 'warn', 'img');
+					return false;
+				}
+				if (st.picReady === 1) {
+					addLog(`图片缓冲区里已有主机位图（pic_ready=1，当前场景 ${st.scene}）：直接切到场景 5，显示上次写入的图`, 'ok', 'img');
+					return false;
+				}
+				// pic_ready=0：不能先发 0xE1 05（那会画出固件内置的交流群二维码页），先写品牌默认图。
+				addLog('图片缓冲区里没有主机位图（pic_ready=0）：固件会画它内置的交流群二维码页，改为自动写入 PICKTIME 品牌默认图…', 'ok', 'img');
+				await ptAutoSendDefaultImg();
+				let st2 = null;
+				try { st2 = await readStatusOnce(8000, true); } catch (e) { st2 = null; }
+				if (st2 && st2.picReady === 0) {
+					addLog('品牌默认图写入后 pic_ready 仍为 0（传图未完成），已放弃切页以免显示固件内置交流群页；请检查连接后在「图片与画布」重新「一键写入默认图」', 'err', 'img');
+					return 'abort';
+				}
+				if (st2 && st2.scene === 5) {
+					addLog('品牌默认图已写入，屏幕已在场景 5「图片 / 品牌」并显示 PICKTIME 品牌页', 'ok', 'img');
+					return 'done';
+				}
+				// 传图后屏幕还停在别的场景：补发 0xE1 05（此时有主机位图，固件显示主机图而不再画内置页）
+				addLog(`传图后设备场景为 ${st2 ? st2.scene : '未知'}，补发 0xE1 0x05 切到「图片 / 品牌」…`, 'up', 'time');
+				if (await bleWrite(0xE1, [5])) {
+					await waitRepaint('切到「图片 / 品牌」', 22);
+					addLog('已切到场景 5「图片 / 品牌」：显示 PICKTIME 品牌默认图', 'ok', 'img');
+				}
+				return 'done';
+			} finally {
+				ptScene5Busy = false;
+			}
 		}
 
 		function update_image() {
@@ -6301,9 +6419,9 @@ function intToHex(intIn, bytes=4) {
 	        + '文字图要显示在屏幕上，需要先把设备切到场景 5（切页整刷约 20 秒），再传图刷新约 15~40 秒。\n\n'
 	        + '现在切换并继续下发？');
 	      if (!ok) return false;
-	      addLog('文字模式：先切到场景 5「图片 / 品牌」…', 'up', 'img');
-	      await setScene(5);
-	      return true;
+addLog('文字模式：先切到场景 5「图片 / 品牌」…（走 setSceneDirect，只切页不触发品牌默认图，切完立刻下发文字图）', 'up', 'img');
+      await setSceneDirect(5);
+      return true;
 	    }
 
 	    async function send() {
